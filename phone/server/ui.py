@@ -15,6 +15,12 @@
 
 import time
 
+# graphics font flags (the same values in PyS60 1.4.5 and 2.0). Without
+# FONT_ANTIALIAS Symbian draws text with 1-bit glyphs, which is what made
+# 0.7.5 look jagged on the 808's 360x640 screen.
+FONT_BOLD = 1
+FONT_ANTIALIAS = 16
+
 BG = 0x000000
 CARD = 0x12141A
 LINE = 0x20232C
@@ -101,35 +107,63 @@ def op_detail(op, args):
 
 
 class Painter(object):
-    """Thin wrapper: font sizes in pixels, guarded optional calls."""
+    """Thin wrapper: font sizes in pixels, smooth shapes where the runtime
+    can, guarded optional calls.
 
-    def __init__(self, c):
+    face: the font name the app picked (appuifw.available_fonts()).
+    gfx: the graphics module, or None (PC tests): with it, discs, pills and
+    rounded cards are drawn antialiased, by blitting a solid image through
+    an 8-bit mask (mode 'L'). cache: a dict kept by the Ui between frames
+    for those masks and for what the runtime turned out not to support."""
+
+    def __init__(self, c, face=None, gfx=None, cache=None):
         self.c = c
+        self.face = face or u'normal'
+        self.gfx = gfx
+        if cache is None:
+            cache = {}
+        self.cache = cache
 
-    def font(self, size):
+    def font(self, size, bold=0):
+        if self.cache.get('fontmode', 0) == 0:
+            flags = FONT_ANTIALIAS
+            if bold:
+                flags = flags | FONT_BOLD
+            return (self.face, int(size), flags)
         return (u'normal', int(size))
 
-    def text(self, x, y, s, color, size):
+    def _text(self, pos, s, color, size, bold):
+        while 1:
+            mode = self.cache.get('fontmode', 0)
+            try:
+                if mode >= 2:
+                    self.c.text(pos, s, fill=color)
+                else:
+                    self.c.text(pos, s, fill=color, font=self.font(size, bold))
+                return
+            except Exception:
+                if mode >= 2:
+                    raise
+                self.cache['fontmode'] = mode + 1
+
+    def text(self, x, y, s, color, size, bold=0):
         """y is the top of the text line (the canvas wants the baseline)."""
         s = u'%s' % s
         base = int(y + size * 0.8)
-        try:
-            self.c.text((int(x), base), s, fill=color, font=self.font(size))
-        except Exception:
-            self.c.text((int(x), base), s, fill=color)
+        self._text((int(x), base), s, color, size, bold)
 
-    def width(self, s, size):
+    def width(self, s, size, bold=0):
         try:
-            box = self.c.measure_text(u'%s' % s, font=self.font(size))[0]
+            box = self.c.measure_text(u'%s' % s, font=self.font(size, bold))[0]
             return box[2] - box[0]
         except Exception:
             return int(len(s) * size * 0.55)
 
-    def fit(self, s, size, maxw):
+    def fit(self, s, size, maxw, bold=0):
         s = u'%s' % s
-        if self.width(s, size) <= maxw:
+        if self.width(s, size, bold) <= maxw:
             return s
-        while len(s) > 1 and self.width(s + u'..', size) > maxw:
+        while len(s) > 1 and self.width(s + u'..', size, bold) > maxw:
             s = s[:-1]
         return s + u'..'
 
@@ -156,6 +190,105 @@ class Painter(object):
         except Exception:
             self.c.line(flat, outline=color)
 
+    # ------------------------------------------------- antialiased shapes
+    def _mask(self, r):
+        """A 2r x 2r 8-bit mask of a disc: 255 inside, the covered share
+        of each rim pixel on the edge, 0 outside. Made once per radius."""
+        key = ('mask', r)
+        mask = self.cache.get(key)
+        if mask is not None:
+            return mask
+        d = 2 * r
+        mask = self.gfx.Image.new((d, d), 'L')
+        mask.clear(0)
+        rr = r + 0.5
+        for j in range(r):
+            dy = r - (j + 0.5)
+            i = 0
+            while i < r:
+                dx = r - (i + 0.5)
+                a = rr - (dx * dx + dy * dy) ** 0.5
+                if a >= 1:
+                    break
+                if a > 0:
+                    v = int(a * 255)
+                    v = (v << 16) | (v << 8) | v
+                    for px, py in ((i, j), (d - 1 - i, j), (i, d - 1 - j),
+                                   (d - 1 - i, d - 1 - j)):
+                        mask.point((px, py), outline=v)
+                i = i + 1
+            # the fully covered middle of this row and of its mirror row
+            if i < d - i:
+                mask.rectangle((i, j, d - i, j + 1), outline=0xFFFFFF, fill=0xFFFFFF)
+                mask.rectangle((i, d - 1 - j, d - i, d - j), outline=0xFFFFFF,
+                               fill=0xFFFFFF)
+        self.cache[key] = mask
+        return mask
+
+    def _solid(self, r, color):
+        key = ('solid', r, color)
+        img = self.cache.get(key)
+        if img is None:
+            try:
+                img = self.gfx.Image.new((2 * r, 2 * r), 'RGB')
+            except Exception:
+                img = self.gfx.Image.new((2 * r, 2 * r))
+            img.clear(color)
+            self.cache[key] = img
+        return img
+
+    def _blit_disc(self, x, y, r, color, source=None):
+        """Blit the r disc (or the source part of it) at x, y through its
+        mask. 0 where this runtime cannot; then plain shapes from now on."""
+        if self.gfx is None or self.cache.get('noaa'):
+            return 0
+        try:
+            mask = self._mask(r)
+            img = self._solid(r, color)
+            if source is None:
+                self.c.blit(img, target=(int(x), int(y)), mask=mask)
+            else:
+                self.c.blit(img, target=(int(x), int(y)), source=source, mask=mask)
+            return 1
+        except Exception:
+            self.cache['noaa'] = 1
+            return 0
+
+    def disc(self, cx, cy, r, color):
+        """A filled circle, antialiased where the runtime can."""
+        r = int(r)
+        if r < 2 or not self._blit_disc(cx - r, cy - r, r, color):
+            self.circle(cx, cy, r, color)
+
+    def rrect(self, x1, y1, x2, y2, r, color):
+        """A filled rectangle with rounded corners of radius r."""
+        x1, y1, x2, y2 = int(x1), int(y1), int(x2), int(y2)
+        r = int(min(r, (x2 - x1) / 2, (y2 - y1) / 2))
+        if r < 2:
+            self.rect(x1, y1, x2, y2, fill=color)
+            return
+        self.rect(x1 + r, y1, x2 - r, y2, fill=color)
+        self.rect(x1, y1 + r, x1 + r, y2 - r, fill=color)
+        self.rect(x2 - r, y1 + r, x2, y2 - r, fill=color)
+        d = 2 * r
+        corners = ((x1, y1, (0, 0, r, r)), (x2 - r, y1, (r, 0, d, r)),
+                   (x1, y2 - r, (0, r, r, d)), (x2 - r, y2 - r, (r, r, d, d)))
+        for x, y, src in corners:
+            if not self._blit_disc(x, y, r, color, src):
+                # plain fallback: a circle centred on the corner's inner point
+                cx, cy = x, y
+                if src[0] == 0:
+                    cx = x + r
+                if src[1] == 0:
+                    cy = y + r
+                self.circle(cx, cy, r, color)
+
+    def rframe(self, x1, y1, x2, y2, r, color, inside, width=1):
+        """A rounded outline: color, then the inside filled with inside."""
+        self.rrect(x1, y1, x2, y2, r, color)
+        w = max(1, int(width))
+        self.rrect(x1 + w, y1 + w, x2 - w, y2 - w, max(0, r - w), inside)
+
 
 class Ui(object):
     def __init__(self, app):
@@ -177,6 +310,11 @@ class Ui(object):
         # Touch phones (0.7.5): no focus ring until a key is pressed. The app
         # sets this from the device profile; a tap sets it, a key clears it.
         self.touch_mode = 0
+        # Set by the app (0.7.6): the font name to draw with and the
+        # graphics module for smooth shapes; None keeps plain shapes.
+        self.face = u'normal'
+        self.gfx = None
+        self.paint_cache = {}
 
     # ------------------------------------------------------------ state
     def view(self):
@@ -378,7 +516,7 @@ class Ui(object):
 
     # ------------------------------------------------------------ drawing
     def draw(self, c, w, h):
-        p = Painter(c)
+        p = Painter(c, self.face, self.gfx, self.paint_cache)
         u = min(w, h) / 240.0
         self.u = u
         self.hits = []
@@ -432,8 +570,8 @@ class Ui(object):
             p.text(pad, int(6 * u), u'<  Paired PCs', FG, int(15 * u))
             self.hit((0, 0, int(w * 0.6), head), 'back', 0)
         else:
-            p.text(pad, int(6 * u), u'SymbioLink', FG, int(15 * u))
-            x = pad + p.width(u'SymbioLink', int(15 * u)) + int(6 * u)
+            p.text(pad, int(6 * u), u'SymbioLink', FG, int(15 * u), 1)
+            x = pad + p.width(u'SymbioLink', int(15 * u), 1) + int(6 * u)
             p.text(x, int(9 * u), app.version_text(), SUB, int(11 * u))
         if app.sock is not None:
             label, color = u'Running', ACC
@@ -441,7 +579,7 @@ class Ui(object):
             label, color = u'Starting', AMBER
         tw = p.width(label, int(11 * u))
         p.text(w - pad - tw, int(9 * u), label, color, int(11 * u))
-        p.circle(w - pad - tw - int(7 * u), int(15 * u), int(3 * u), color)
+        p.disc(w - pad - tw - int(7 * u), int(15 * u), int(3 * u), color)
         p.rect(0, head - 1, w, head - 1, fill=LINE)
 
     def draw_tabs(self, p, w, y, h, u):
@@ -454,7 +592,8 @@ class Ui(object):
             color = SUB
             if on:
                 color = ACC
-                p.rect(x1 + int(cw * 0.25), y + 1, x2 - int(cw * 0.25), y + int(3 * u), fill=ACC)
+                p.rrect(x1 + int(cw * 0.25), y + 1, x2 - int(cw * 0.25), y + int(4 * u),
+                        int(1.5 * u), ACC)
             size = int(12 * u)
             tw = p.width(TABS[i], size)
             p.text(x1 + (x2 - x1 - tw) / 2, y + (h - y - size) / 2, TABS[i], color, size)
@@ -487,15 +626,12 @@ class Ui(object):
         # state row: light, label, who / where
         r = int(13 * u)
         cx, cy = pad + r + int(2 * u), y + r + int(2 * u)
-        p.circle(cx, cy, r + int(4 * u), scale(color, 0.22))
-        p.circle(cx, cy, r, color)
-        if color == ACC:
-            k = r / 30.0
-            p.line([(cx - 13 * k, cy + 1 * k), (cx - 4 * k, cy + 10 * k),
-                    (cx + 14 * k, cy - 9 * k)], ONACC, max(2, int(5 * k)))
+        p.disc(cx, cy, r + int(5 * u), scale(color, 0.16))
+        p.disc(cx, cy, r, color)
+        p.disc(cx, cy, int(r * 0.38), scale(color, 0.45))
         tx = cx + r + int(12 * u)
         tw = w - tx - pad
-        p.text(tx, y, p.fit(label, int(17 * u), tw), FG, int(17 * u))
+        p.text(tx, y, p.fit(label, int(17 * u), tw, 1), FG, int(17 * u), 1)
         p.text(tx, y + int(21 * u), p.fit(sub, int(12 * u), tw), SUB, int(12 * u))
         y = y + max(2 * r + int(8 * u), int(38 * u)) + pad
         if app.status and not compact:
@@ -534,7 +670,7 @@ class Ui(object):
         if cl is not None:
             bh = int(34 * u)
             y = y + pad
-            p.rect(pad, y, w - pad, y + bh, outline=LINE)
+            p.rframe(pad, y, w - pad, y + bh, int(8 * u), LINE, BG, max(1, int(u)))
             t = u'Disconnect %s' % cl[0]
             t = p.fit(t, int(13 * u), w - 4 * pad)
             p.text((w - p.width(t, int(13 * u))) / 2, y + (bh - int(13 * u)) / 2, t, FG, int(13 * u))
@@ -552,10 +688,11 @@ class Ui(object):
         ip = self.ip()
         x1, x2 = pad, w - pad
         ch = int(78 * u)
-        p.rect(x1, y, x2, y + ch, fill=CARD)
+        p.rrect(x1, y, x2, y + ch, int(10 * u), CARD)
         p.text(x1 + pad, y + int(6 * u), u'CONNECT FROM THE PC', SUB, int(10 * u))
         if ip:
-            p.text(x1 + pad, y + int(20 * u), p.fit(ip, int(22 * u), x2 - x1 - 2 * pad), FG, int(22 * u))
+            p.text(x1 + pad, y + int(20 * u), p.fit(ip, int(22 * u), x2 - x1 - 2 * pad, 1),
+                   FG, int(22 * u), 1)
             cmd = u'symcast %s' % ip
         else:
             p.text(x1 + pad, y + int(24 * u), u'Wi-Fi not connected', FG, int(15 * u))
@@ -575,7 +712,7 @@ class Ui(object):
         ch = int(22 * u) + len(rows) * int(30 * u)
         if not rows:
             ch = int(44 * u)
-        p.rect(x1, y, x2, y + ch, fill=CARD)
+        p.rrect(x1, y, x2, y + ch, int(10 * u), CARD)
         p.text(x1 + pad, y + int(6 * u), u'THE PC IS DOING', SUB, int(10 * u))
         ty = y + int(22 * u)
         if not rows:
@@ -627,11 +764,11 @@ class Ui(object):
         fill = OFF
         if on:
             fill = ACC
-        p.rect(x1, cy - th / 2, x2, cy + th / 2, fill=fill)
+        p.rrect(x1, cy - th / 2, x2, cy + th / 2, th / 2, fill)
         kx = x1 + th / 2
         if on:
             kx = x2 - th / 2
-        p.circle(kx, cy, int(th * 0.35), FG)
+        p.disc(kx, cy, int(th * 0.38), FG)
 
     def row(self, p, w, y, u, action, title, sub, right):
         """right: 1/0 = a switch, a string = value + '>'."""
@@ -694,7 +831,8 @@ class Ui(object):
             p.text(pad, y + int(6 * u), p.fit(name, int(13 * u), w - 3 * pad - bw), FG, int(13 * u))
             p.text(pad, y + int(24 * u), u'id %s' % pc_id[:12], SUB, int(10 * u))
             bx = w - pad - bw
-            p.rect(bx, y + int(4 * u), w - pad, y + rh - int(4 * u), outline=LINE)
+            p.rframe(bx, y + int(4 * u), w - pad, y + rh - int(4 * u), int(8 * u), LINE, BG,
+                     max(1, int(u)))
             p.text(bx + (bw - p.width(u'x', int(16 * u))) / 2, y + int(12 * u), u'x', RED, int(16 * u))
             self.hit((bx, y + int(4 * u), w - pad, y + rh - int(4 * u)), 'pc:%s' % pc_id)
             p.rect(pad, y + rh - 1, w - pad, y + rh - 1, fill=LINE)
@@ -706,7 +844,7 @@ class Ui(object):
         y = y + pad
         if pcs:
             bh = int(36 * u)
-            p.rect(pad, y, w - pad, y + bh, outline=LINE)
+            p.rframe(pad, y, w - pad, y + bh, int(8 * u), LINE, BG, max(1, int(u)))
             t = u'Forget all'
             p.text((w - p.width(t, int(13 * u))) / 2, y + (bh - int(13 * u)) / 2, t, RED, int(13 * u))
             self.hit((pad, y, w - pad, y + bh), 'pcs:all')
@@ -724,12 +862,13 @@ class Ui(object):
         y = h - sh
         # everything behind the sheet is inactive
         self.hits = []
-        p.rect(0, y, w, h, fill=CARD)
-        p.rect(0, y, w, y, fill=LINE)
-        p.rect(w / 2 - int(18 * u), y + int(6 * u), w / 2 + int(18 * u), y + int(8 * u), fill=OFF)
+        p.rrect(0, y, w, h + int(16 * u), int(16 * u), CARD)
+        p.rrect(w / 2 - int(18 * u), y + int(6 * u), w / 2 + int(18 * u), y + int(10 * u),
+                int(2 * u), OFF)
         y = y + int(16 * u)
         name = self.state()[2][5:]
-        p.text(pad, y, p.fit(u'Pair with %s?' % name, int(16 * u), w - 2 * pad), FG, int(16 * u))
+        p.text(pad, y, p.fit(u'Pair with %s?' % name, int(16 * u), w - 2 * pad, 1), FG,
+               int(16 * u), 1)
         y = y + int(22 * u)
         p.text(pad, y, u'Type this code on the PC', SUB, int(11 * u))
         y = y + int(20 * u)
@@ -740,12 +879,12 @@ class Ui(object):
         x = (w - (n * bw + (n - 1) * gap)) / 2
         size = int(bh * 0.6)
         for ch in digits:
-            p.rect(x, y, x + bw, y + bh, fill=BG)
-            p.text(x + (bw - p.width(ch, size)) / 2, y + (bh - size) / 2, ch, AMBER, size)
+            p.rrect(x, y, x + bw, y + bh, int(6 * u), BG)
+            p.text(x + (bw - p.width(ch, size, 1)) / 2, y + (bh - size) / 2, ch, AMBER, size, 1)
             x = x + bw + gap
         y = y + bh + int(14 * u)
         bh2 = int(34 * u)
-        p.rect(pad, y, w - pad, y + bh2, outline=SUB)
+        p.rframe(pad, y, w - pad, y + bh2, int(8 * u), SUB, CARD, max(1, int(u)))
         t = u'Cancel'
         p.text((w - p.width(t, int(13 * u))) / 2, y + (bh2 - int(13 * u)) / 2, t, FG, int(13 * u))
         self.hit((pad, y, w - pad, y + bh2), 'pair:cancel')

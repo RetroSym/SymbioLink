@@ -169,10 +169,12 @@ phone.close()
 The wire protocol (SL/1) is documented in
 [protocol/slproto.md](https://github.com/manojanasuri16/SymbioLink/blob/main/protocol/slproto.md) and [docs/PROTOCOL.md](https://github.com/manojanasuri16/SymbioLink/blob/main/docs/PROTOCOL.md).
 
-> **Status: 0.7.5.** Wi-Fi and USB verified on real phones (connect, device
+> **Status: 0.7.6.** Wi-Fi and USB verified on real phones (connect, device
 > info, file transfer, live mirror, every key, install, self-update). Most
-> touch-screen additions of 0.7.x, including the 0.7.5 phone Status screen
-> and symcast wheel and paste, have not been run on hardware yet. Remaining
+> touch-screen additions of 0.7.x, including the 0.7.5 phone Status screen,
+> the 0.7.6 smooth drawing (antialiased text in the phone's own font, 24-bit
+> colour, rounded cards and soft circles) and symcast wheel and paste, have
+> not been run on hardware yet. Remaining
 > limits (about 10 fps, no reboot API, one client at a time) are listed below
 > and in [docs/CHECKLIST.md](https://github.com/manojanasuri16/SymbioLink/blob/main/docs/CHECKLIST.md).
 

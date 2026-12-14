@@ -44,7 +44,7 @@ def pick_device(platform):
         pass
     return DEVICE
 
-VERSION = 'symbiolink 0.7.5'
+VERSION = 'symbiolink 0.7.6'
 PORT = 47020                 # default; Options > Port can change it
 PORT_FILE = 'C:\\Data\\symbiolink_port.txt'   # also read by symbiolink_usb.exe
 # Self-update (symbiolink_updater.exe, docs/ARCHITECTURE.md): its mark file
@@ -80,6 +80,22 @@ BOOT_WINDOW_S = 120          # started this soon after boot = started by the sta
 LOG_PATHS = ['E:\\symbiolink_log.txt', 'C:\\Data\\symbiolink_log.txt',
              'C:\\symbiolink_log.txt']
 _logpath = [None]
+
+
+FACES = (u'Nokia Pure Text', u'Nokia Sans S60', u'Nokia Sans', u'Series 60 Sans')
+
+
+def pick_face():
+    """The phone's own UI font where it has one (Nokia Pure on Belle),
+    else u'normal'. Names differ by firmware, so look them up."""
+    try:
+        have = appuifw.available_fonts()
+    except Exception:
+        return u'normal'
+    for name in FACES:
+        if name in have:
+            return name
+    return u'normal'
 
 
 def trace_text():
@@ -186,6 +202,13 @@ class Bridge(object):
             self.ui.touch_mode = self.platform.device.touch and 1 or 0
         except Exception:
             pass
+        # 0.7.6: smooth text and shapes (see ui.Painter)
+        self.ui.face = pick_face()
+        try:
+            import graphics
+            self.ui.gfx = graphics
+        except Exception:
+            self.ui.gfx = None
         self.ip = u''                   # Wi-Fi address on the Status tab
         self.buf = None                 # off-screen image (no flicker)
 
@@ -519,7 +542,12 @@ class Bridge(object):
         try:
             import graphics
             if self.buf is None or self.buf.size != (w, h):
-                self.buf = graphics.Image.new((w, h))
+                # 24-bit: the default 16-bit image bands the dark
+                # greys and the antialiased edges
+                try:
+                    self.buf = graphics.Image.new((w, h), 'RGB')
+                except Exception:
+                    self.buf = graphics.Image.new((w, h))
             target = self.buf
         except Exception:
             self.buf = None
