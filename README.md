@@ -84,8 +84,10 @@ Five steps, in this order.
    symdb pair                 # Wi-Fi only, once: type the 6-digit code the phone shows
    ```
 
-Later updates go over the link: `symdb install-app`, then open
-**Files > Phone memory > SymbioLink.sis** on the phone. If an install fails with
+Later updates go over the link: `symdb install-app`, then open the installer it
+names in **Files > Phone memory** on the phone. From 0.7.5 it pushes the build
+that fits the phone's Python for S60 (`SymbioLink-pys60-2.0.sis` on a PyS60 2.0
+phone such as the 808). If an install fails with
 -30478 after upgrading from 0.6.2 or older, uninstall SymbioLink once (keep
 Python for S60) and install the new one.
 
@@ -131,8 +133,9 @@ uv run symcast --fake        # a simulated phone, no hardware needed
 | `scrcpy` | `symcast` | finds the phone itself: USB cable first, then the last Wi-Fi phone, then discovery; about 8-10 fps (the phone's JPEG encoding is the limit) |
 | `scrcpy -s <serial>` | `symcast --usb` / `symcast 192.168.1.20` | pick the link explicitly |
 | `scrcpy --record file.mp4` | `symcast ... --record file.avi` | MJPEG AVI via ffmpeg |
-| mouse and keyboard | keyboard + clickable keypad; mouse = finger on touch-screen phones (0.7.0) | click = tap, drag = swipe, hold = long press |
-| `scrcpy --max-size` | `symcast --scale 2` | window scale |
+| mouse and keyboard | keyboard + clickable keypad; mouse = finger on touch-screen phones (0.7.0) | click = tap, drag = swipe, hold or right click = long press, wheel = scroll (0.7.5) |
+| clipboard paste | Ctrl+V or **Paste PC clipboard** (0.7.5) | types the PC clipboard on the phone |
+| `scrcpy --max-size` | `symcast --scale 2` | window scale; from 0.7.5 the window shrinks to fit the screen |
 
 Keys in the symcast window: arrows = d-pad, Enter/Space = select, F1 / F2 =
 left / right softkey (Esc = right softkey), F3 = call, F4 = end, F5 = menu,
@@ -166,9 +169,10 @@ phone.close()
 The wire protocol (SL/1) is documented in
 [protocol/slproto.md](https://github.com/manojanasuri16/SymbioLink/blob/main/protocol/slproto.md) and [docs/PROTOCOL.md](https://github.com/manojanasuri16/SymbioLink/blob/main/docs/PROTOCOL.md).
 
-> **Status: 0.7.2.** Wi-Fi and USB verified on real phones (connect, device
-> info, file transfer, live mirror, every key, install, self-update). The
-> touch-screen additions of 0.7.x have not been run on hardware. Remaining
+> **Status: 0.7.5.** Wi-Fi and USB verified on real phones (connect, device
+> info, file transfer, live mirror, every key, install, self-update). Most
+> touch-screen additions of 0.7.x, including the 0.7.5 phone Status screen
+> and symcast wheel and paste, have not been run on hardware yet. Remaining
 > limits (about 10 fps, no reboot API, one client at a time) are listed below
 > and in [docs/CHECKLIST.md](https://github.com/manojanasuri16/SymbioLink/blob/main/docs/CHECKLIST.md).
 
