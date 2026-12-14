@@ -1,5 +1,5 @@
-# The SymbioLink phone screen (0.7.1): tabs Status / Activity / Settings, a
-# Paired PCs page and a pairing sheet. Pure drawing + input logic over a
+# The SymbioLink phone screen (0.7.1, Status reworked in 0.7.5): tabs Status /
+# Activity / Settings, a Paired PCs page and a pairing sheet. Pure drawing + input logic over a
 # canvas-like object (PyS60 Canvas or graphics.Image), so it runs in the PC
 # tests with a fake canvas.
 #
@@ -33,6 +33,37 @@ VIA = {'tcp': u'Wi-Fi', 'usb': u'USB', 'bt': u'Bluetooth'}
 BARS = 20
 MAX_ACTIVITY = 20
 DETAIL_KEYS = ('path', 'key', 'uid', 'name', 'text', 'format')
+
+# Activity rows in words (0.7.5); an op not listed shows as its name.
+OP_WORDS = {
+    'caps': u'Read phone info', 'hello': u'PC said hello', 'info': u'Read phone info',
+    'battery': u'Read the battery', 'fs.list': u'Listed a folder',
+    'fs.read': u'Sent a file to the PC', 'fs.write': u'Received a file',
+    'fs.write.end': u'Received a file', 'fs.mkdir': u'Made a folder',
+    'fs.rm': u'Deleted a file', 'screen.capture': u'Took a screenshot',
+    'screen.frame': u'Sent a screen frame', 'screen.stream': u'Mirroring the screen',
+    'input.key': u'Pressed a key', 'input.text': u'Typed text',
+    'input.touch': u'Touched the screen', 'input.tap': u'Tapped the screen',
+    'input.swipe': u'Swiped the screen', 'pkg.install': u'Installed an app',
+    'pkg.uninstall': u'Removed an app', 'app.list': u'Listed apps',
+    'app.start': u'Opened an app', 'proc.list': u'Listed processes',
+    'proc.kill': u'Closed a process', 'sys.bootstart': u'Changed start at boot',
+    'net.ap': u'Changed the Wi-Fi network', 'log.read': u'Read a log',
+    'log.list': u'Listed logs', 'clip.get': u'Read the clipboard',
+    'clip.set': u'Set the clipboard', 'events.subscribe': u'Watching SMS and calls',
+    'sms.list': u'Read messages', 'sms.send': u'Sent an SMS',
+    'contacts.list': u'Read contacts', 'contacts.export': u'Exported contacts',
+    'contacts.import': u'Imported contacts', 'py.exec': u'Ran a Python command',
+    'camera.snap': u'Took a photo', 'audio.record': u'Recording sound',
+    'chan.open': u'Port forwarding', 'chan.listen': u'Port forwarding',
+}
+
+
+def op_words(op):
+    try:
+        return OP_WORDS[op]
+    except KeyError:
+        return u'%s' % op
 
 
 def scale(color, k):
@@ -131,7 +162,7 @@ class Ui(object):
         self.app = app
         self.tab = 0
         self.page = None              # 'paired' or None
-        self.focus = {0: 1, 2: 0, 'paired': 0, 'sheet': 0}   # Status: Wi-Fi chip
+        self.focus = {0: 0, 2: 0, 'paired': 0, 'sheet': 0}   # Status: Wi-Fi row
         self.scroll = {}
         self.max_scroll = {}
         self.hits = []                # (x1, y1, x2, y2, action)
@@ -143,6 +174,9 @@ class Ui(object):
         self.activity = []            # (time, op, detail)
         self.drag = None
         self.u = 1.0
+        # Touch phones (0.7.5): no focus ring until a key is pressed. The app
+        # sets this from the device profile; a tap sets it, a key clears it.
+        self.touch_mode = 0
 
     # ------------------------------------------------------------ state
     def view(self):
@@ -153,12 +187,27 @@ class Ui(object):
         return self.tab
 
     def note_op(self, op, args):
+        """Rows are (time, words, detail, op, count); a repeat of the last
+        op (a file sent in chunks, a key held) updates that row."""
         try:
             detail = op_detail(op, args or {})
         except Exception:
             detail = u''
-        self.activity.insert(0, (time.strftime('%H:%M:%S'), u'%s' % op, detail))
+        now = time.strftime('%H:%M:%S')
+        op = u'%s' % op
+        if self.activity and self.activity[0][3] == op:
+            last = self.activity[0]
+            self.activity[0] = (now, last[1], detail or last[2], op, last[4] + 1)
+            return
+        self.activity.insert(0, (now, op_words(op), detail, op, 1))
         del self.activity[MAX_ACTIVITY:]
+
+    def ip(self):
+        """The phone's Wi-Fi address as text, or u'' (linkserver.ip)."""
+        v = getattr(self.app, 'ip', u'')
+        if type(v) is type(u'') or type(v) is type(''):
+            return u'%s' % v
+        return u''
 
     def sample(self):
         rx, tx = self.app.rx, self.app.tx
@@ -195,6 +244,11 @@ class Ui(object):
     def key(self, name):
         """left/right/up/down/select. Returns 1 when the screen changed."""
         v = self.view()
+        if self.touch_mode:
+            # the first key on a touch phone only shows the focus ring
+            self.touch_mode = 0
+            if self.order and name != 'left' and name != 'right':
+                return 1
         if name == 'left' or name == 'right':
             if v == 'sheet':
                 return 0
@@ -255,6 +309,7 @@ class Ui(object):
         """kind 'down', 'drag' or 'up' (screen pixels). 1 = redraw."""
         v = self.view()
         if kind == 'down':
+            self.touch_mode = 1
             self.drag = [x, y, self.scroll.get(v, 0), 0]
             return 0
         if self.drag is None:
@@ -312,6 +367,8 @@ class Ui(object):
             app.forget_one(action[3:])
         elif action == 'pair:cancel':
             app.cancel_pairing()
+        elif action == 'client:drop':
+            app.disconnect_client()
 
     def boot_on(self):
         try:
@@ -357,7 +414,9 @@ class Ui(object):
             i = min(self.focus.get(v, 0), len(self.order) - 1)
             self.focus[v] = i
             box = self.order[i][1]
-            if v == 'sheet' or (box[3] > top and box[1] < bottom):
+            if self.touch_mode:
+                pass
+            elif v == 'sheet' or (box[3] > top and box[1] < bottom):
                 p.rect(box[0] - 2, box[1] - 2, box[2] + 2, box[3] + 2,
                        outline=FOCUS, width=max(2, int(2 * u)))
 
@@ -417,105 +476,121 @@ class Ui(object):
         return u'Waiting', GREY, u'for a PC on port %d' % app.port
 
     def draw_status(self, p, w, y, u, top, bottom):
+        """0.7.5: the state on one line, then what the person needs next:
+        the address and command to type on the PC while waiting, what the
+        PC is doing while connected; then the three ways in as switches."""
         pad = int(8 * u)
-        land = w > (bottom - top) * 1.3
-        # short portrait screens (240x320): smaller light, no status line
-        compact = not land and (bottom - top) < 300 * u
+        app = self.app
+        compact = (bottom - top) < 300 * u
         label, color, sub = self.state()
-        if land:
-            lx1, lx2 = 0, int(w * 0.4)
-            ix1, ix2 = lx2, w
-            r = int(min((lx2 - lx1) * 0.3, (bottom - top) * 0.25))
-            cy = y + (bottom - top) / 2 - int(24 * u)
-        else:
-            lx1, lx2 = 0, w
-            ix1, ix2 = 0, w
-            r = int(min(w * 0.2, (bottom - top) * 0.1))
-            if compact:
-                r = int((bottom - top) * 0.08)
-            cy = y + pad + int(r * 1.3)
-        cx = (lx1 + lx2) / 2
-        p.circle(cx, cy, int(r * 1.3), scale(color, 0.22))
+        y = y + pad
+        # state row: light, label, who / where
+        r = int(13 * u)
+        cx, cy = pad + r + int(2 * u), y + r + int(2 * u)
+        p.circle(cx, cy, r + int(4 * u), scale(color, 0.22))
         p.circle(cx, cy, r, color)
         if color == ACC:
             k = r / 30.0
             p.line([(cx - 13 * k, cy + 1 * k), (cx - 4 * k, cy + 10 * k),
                     (cx + 14 * k, cy - 9 * k)], ONACC, max(2, int(5 * k)))
-        ty = cy + int(r * 1.3) + int(4 * u)
-        for text, col, size in ((label, FG, int(18 * u)), (sub, SUB, int(12 * u)),
-                                (self.app.status or u'', AMBER, int(10 * u))):
-            if not text or (compact and col == AMBER):
-                continue
-            text = p.fit(text, size, lx2 - lx1 - 2 * pad)
-            p.text(cx - p.width(text, size) / 2, ty, text, col, size)
-            ty = ty + int(size * 1.3)
-        if land:
-            y = y + pad
-        else:
-            y = ty + int(4 * u)
-        # client + address cards
-        cw = (ix2 - ix1 - 3 * pad) / 2
-        ch = int(46 * u)
+        tx = cx + r + int(12 * u)
+        tw = w - tx - pad
+        p.text(tx, y, p.fit(label, int(17 * u), tw), FG, int(17 * u))
+        p.text(tx, y + int(21 * u), p.fit(sub, int(12 * u), tw), SUB, int(12 * u))
+        y = y + max(2 * r + int(8 * u), int(38 * u)) + pad
+        if app.status and not compact:
+            p.text(pad, y, p.fit(app.status, int(10 * u), w - 2 * pad), AMBER, int(10 * u))
+            y = y + int(16 * u)
         cl = self.client()
-        cards = ((u'Client', cl and cl[0] or u'-',
-                  cl and (u'%s, %s' % (cl[1], cl[2] and u'trusted' or u'paired')) or u'none'),
-                 (u'Port', u':%d' % self.app.port,
-                  u'announce %s' % (self.app.announce_on and u'on' or u'off')))
-        x = ix1 + pad
-        for title, value, small in cards:
-            p.rect(x, y, x + cw, y + ch, fill=CARD)
-            p.text(x + pad, y + int(4 * u), title, SUB, int(10 * u))
-            p.text(x + pad, y + int(16 * u), p.fit(value, int(14 * u), cw - 2 * pad), FG, int(14 * u))
-            p.text(x + pad, y + int(32 * u), p.fit(small, int(10 * u), cw - 2 * pad), SUB, int(10 * u))
-            x = x + cw + pad
-        y = y + ch + pad
-        # traffic
-        th = int(44 * u)
-        if compact:
-            th = int(34 * u)
-        x1, x2 = ix1 + pad, ix2 - pad
-        p.rect(x1, y, x2, y + th, fill=CARD)
-        p.text(x1 + pad, y + int(4 * u), u'Traffic', SUB, int(10 * u))
-        t = u'rx %s  tx %s' % (fmt_bytes(self.app.rx), fmt_bytes(self.app.tx))
-        p.text(x2 - pad - p.width(t, int(10 * u)), y + int(4 * u), t, FG, int(10 * u))
-        bx, by, bh = x1 + pad, y + th - int(4 * u), th - int(20 * u)
-        step = (x2 - x1 - 2 * pad) / float(BARS)
-        peak = 1
-        for d in self.traffic:
-            peak = max(peak, d)
-        start = BARS - len(self.traffic)
-        for i in range(len(self.traffic)):
-            hh = max(1, int(bh * self.traffic[i] / float(peak)))
-            bx1 = int(bx + (start + i) * step)
-            col = FOCUS
-            if i % 2:
-                col = 0x4B4F8A
-            p.rect(bx1, by - hh, bx1 + max(1, int(step * 0.6)), by, fill=col)
-        y = y + th + pad
-        # transport chips (tap / select toggles)
-        app = self.app
+        if cl is None and not app.pair_code:
+            y = self.draw_connect_card(p, w, y, u)
+        elif cl is not None:
+            y = self.draw_doing_card(p, w, y, u)
+        # ways in: switches (tap or Select toggles)
+        y = self.section(p, y, u, u'CONNECTIONS')
         usb = getattr(app.platform, 'usb_state', None) or ('off', '')
-        bt_on = app.bt_enabled()
-        chips = (('chip:usb', u'USB', usb[0] == 'ok', usb[0] == 'ok' and u'relay up' or u'start'),
-                 ('chip:wifi', u'Wi-Fi', app.announce_on,
-                  app.announce_on and u'announce on' or u'announce off'),
-                 ('chip:bt', u'Bluetooth', bt_on,
-                  bt_on and (app.bt_channel and u'ch %s' % app.bt_channel or u'on') or u'off'))
-        kw = (ix2 - ix1 - 4 * pad) / 3
-        kh = int(44 * u)
-        x = ix1 + pad
-        for action, title, on, small in chips:
-            fill, fg, sf = CARD, FG, SUB
-            if on:
-                fill, fg, sf = ACC, ONACC, ONACC
-            p.rect(x, y, x + kw, y + kh, fill=fill)
-            size = int(13 * u)
-            p.text(x + (kw - p.width(title, size)) / 2, y + int(7 * u), title, fg, size)
-            small = p.fit(small, int(10 * u), kw - 4)
-            p.text(x + (kw - p.width(small, int(10 * u))) / 2, y + int(25 * u), small, sf, int(10 * u))
-            self.hit((x, y, x + kw, y + kh), action)
-            x = x + kw + pad
-        return y + kh + pad
+        usb_ok = usb[0] == 'ok'
+        bt_on = app.bt_enabled() and 1 or 0
+        ip = self.ip()
+        if app.announce_on:
+            wsub = u'visible to PCs'
+        else:
+            wsub = u'hidden, connect by address'
+        if ip and app.announce_on:
+            wsub = u'%s, visible' % ip
+        elif ip:
+            wsub = u'%s, hidden' % ip
+        y = self.row(p, w, y, u, 'chip:wifi', u'Wi-Fi', wsub, app.announce_on and 1 or 0)
+        if usb_ok:
+            usub = u'ready, pick PC Suite mode'
+        else:
+            usub = u'off, tap to start'
+        y = self.row(p, w, y, u, 'chip:usb', u'USB cable', usub, usb_ok and 1 or 0)
+        if bt_on:
+            bsub = app.bt_channel and u'on, channel %s' % app.bt_channel or u'on'
+        else:
+            bsub = u'off'
+        y = self.row(p, w, y, u, 'chip:bt', u'Bluetooth', bsub, bt_on)
+        if cl is not None:
+            bh = int(34 * u)
+            y = y + pad
+            p.rect(pad, y, w - pad, y + bh, outline=LINE)
+            t = u'Disconnect %s' % cl[0]
+            t = p.fit(t, int(13 * u), w - 4 * pad)
+            p.text((w - p.width(t, int(13 * u))) / 2, y + (bh - int(13 * u)) / 2, t, FG, int(13 * u))
+            self.hit((pad, y, w - pad, y + bh), 'client:drop')
+            y = y + bh
+        y = y + pad
+        foot = u'Port %d. %d paired PCs. rx %s, tx %s' % (
+            app.port, len(app.auth.keys), fmt_bytes(app.rx), fmt_bytes(app.tx))
+        p.text(pad, y, p.fit(foot, int(10 * u), w - 2 * pad), SUB, int(10 * u))
+        return y + int(16 * u) + pad
+
+    def draw_connect_card(self, p, w, y, u):
+        """While waiting: the address and the exact command for the PC."""
+        pad = int(8 * u)
+        ip = self.ip()
+        x1, x2 = pad, w - pad
+        ch = int(78 * u)
+        p.rect(x1, y, x2, y + ch, fill=CARD)
+        p.text(x1 + pad, y + int(6 * u), u'CONNECT FROM THE PC', SUB, int(10 * u))
+        if ip:
+            p.text(x1 + pad, y + int(20 * u), p.fit(ip, int(22 * u), x2 - x1 - 2 * pad), FG, int(22 * u))
+            cmd = u'symcast %s' % ip
+        else:
+            p.text(x1 + pad, y + int(24 * u), u'Wi-Fi not connected', FG, int(15 * u))
+            cmd = u'symcast --usb'
+        p.text(x1 + pad, y + int(47 * u), p.fit(cmd, int(11 * u), x2 - x1 - 2 * pad), ACC, int(11 * u))
+        other = u'or by cable: symcast --usb'
+        if not ip:
+            other = u'with the cable in, PC Suite mode'
+        p.text(x1 + pad, y + int(62 * u), p.fit(other, int(10 * u), x2 - x1 - 2 * pad), SUB, int(10 * u))
+        return y + ch + pad
+
+    def draw_doing_card(self, p, w, y, u):
+        """While connected: what the PC did last, in words."""
+        pad = int(8 * u)
+        x1, x2 = pad, w - pad
+        rows = self.activity[:2]
+        ch = int(22 * u) + len(rows) * int(30 * u)
+        if not rows:
+            ch = int(44 * u)
+        p.rect(x1, y, x2, y + ch, fill=CARD)
+        p.text(x1 + pad, y + int(6 * u), u'THE PC IS DOING', SUB, int(10 * u))
+        ty = y + int(22 * u)
+        if not rows:
+            p.text(x1 + pad, ty, u'Nothing yet', SUB, int(12 * u))
+        for row in rows:
+            t, words, detail, op, n = row
+            if n > 1:
+                words = u'%s (%d)' % (words, n)
+            p.text(x1 + pad, ty, p.fit(words, int(13 * u), x2 - x1 - 2 * pad), FG, int(13 * u))
+            small = t
+            if detail:
+                small = u'%s, %s' % (t, detail)
+            p.text(x1 + pad, ty + int(15 * u), p.fit(small, int(10 * u), x2 - x1 - 2 * pad), SUB, int(10 * u))
+            ty = ty + int(30 * u)
+        return y + ch + pad
 
     # ------------------------------------------------------------ activity
     def draw_activity(self, p, w, y, u):
@@ -524,13 +599,17 @@ class Ui(object):
         if not self.activity:
             p.text(pad, y + pad, u'No requests yet', SUB, int(12 * u))
             y = y + int(30 * u)
-        for t, op, detail in self.activity:
+        for t, words, detail, op, n in self.activity:
             rh = int(32 * u)
             tw = p.width(t, int(10 * u))
-            p.text(pad, y + int(3 * u), p.fit(op, int(13 * u), w - 3 * pad - tw), FG, int(13 * u))
+            if n > 1:
+                words = u'%s (%d)' % (words, n)
+            p.text(pad, y + int(3 * u), p.fit(words, int(13 * u), w - 3 * pad - tw), FG, int(13 * u))
             p.text(w - pad - tw, y + int(5 * u), t, SUB, int(10 * u))
+            small = op
             if detail:
-                p.text(pad, y + int(18 * u), p.fit(detail, int(10 * u), w - 2 * pad), SUB, int(10 * u))
+                small = u'%s  %s' % (op, detail)
+            p.text(pad, y + int(18 * u), p.fit(small, int(10 * u), w - 2 * pad), SUB, int(10 * u))
             p.rect(pad, y + rh - 1, w - pad, y + rh - 1, fill=LINE)
             y = y + rh
         y = y + int(6 * u)

@@ -182,6 +182,11 @@ class Bridge(object):
         self.bt_state = ('unverified', 'not started')
         self.handlers.link_caps = self.link_caps
         self.ui = ui_mod.Ui(self)       # 0.7.1 screen: tabs, sheet, touch
+        try:
+            self.ui.touch_mode = self.platform.device.touch and 1 or 0
+        except Exception:
+            pass
+        self.ip = u''                   # Wi-Fi address on the Status tab
         self.buf = None                 # off-screen image (no flicker)
 
     # ------------------------------------------------------------------- ui
@@ -981,6 +986,14 @@ class Bridge(object):
             except:
                 pass
 
+    def disconnect_client(self):
+        """Disconnect button on the Status tab (0.7.5)."""
+        if self.conn is None:
+            return
+        self.log(u'disconnected on the phone')
+        self.drop_client()
+        self.redraw()
+
     def drop_client(self):
         self.stream_stop()
         try:
@@ -1341,6 +1354,11 @@ class Bridge(object):
         if self.ticks % ANNOUNCE_EVERY == 0:
             self.announce()
         if self.ticks % 6 == 0:
+            if not self.ip or self.ticks % 30 == 0:
+                try:
+                    self.ip = handlers_mod.current_ip()
+                except Exception:
+                    self.ip = u''
             self.ui.sample()
             self.redraw()
 

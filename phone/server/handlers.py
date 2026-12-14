@@ -75,6 +75,20 @@ def apply_ap(apid):
     _ACTIVE_AP.append(ap)  # keep it referenced or the link may drop
 
 
+def current_ip():
+    """The address of the access point in use, as text, or u'' while it is
+    not up (0.7.5: shown on the phone's Status tab)."""
+    if not _ACTIVE_AP:
+        return u''
+    try:
+        ip = _ACTIVE_AP[0].ip()
+    except Exception:
+        return u''
+    if not ip or ip == '0.0.0.0':
+        return u''
+    return u'%s' % ip
+
+
 def list_access_points():
     import socket
     out = []

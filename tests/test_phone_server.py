@@ -722,6 +722,19 @@ class FakeCanvas(object):
         pass
 
 
+class CountingCanvas(FakeCanvas):
+    """Counts the focus outlines drawn (ui.FOCUS)."""
+
+    def clear(self, color):
+        FakeCanvas.clear(self, color)
+        self.focus_boxes = 0
+
+    def rectangle(self, box, outline=None, fill=None, width=1):
+        import ui
+        if outline == ui.FOCUS and fill is None:
+            self.focus_boxes = self.focus_boxes + 1
+
+
 class FakeAuth(object):
     def __init__(self):
         self.keys = {'aa11': ['k', 'manjaro-pc'], 'bb22': ['k', 'thinkpad']}
@@ -863,6 +876,54 @@ class Screen(unittest.TestCase):
         self.ui.pointer('up', 100, 120)
         self.assertEqual(len(self.app.calls), n)
         self.assertTrue(self.ui.scroll[2] > 0)
+
+    def test_status_shows_address_and_command(self):
+        # 0.7.5: the Wi-Fi address and the command to type on the PC
+        self.app.ip = u'192.168.1.20'
+        c = FakeCanvas(360, 640)
+        self.ui.draw(c, 360, 640)
+        self.assertTrue(u'192.168.1.20' in c.texts, c.texts)
+        self.assertTrue(u'symcast 192.168.1.20' in c.texts, c.texts)
+        self.app.ip = u''
+        self.ui.draw(c, 360, 640)
+        self.assertTrue(u'Wi-Fi not connected' in c.texts, c.texts)
+        self.assertTrue(u'symcast --usb' in c.texts, c.texts)
+
+    def test_disconnect_and_activity_words(self):
+        self.app.conn = object()
+        self.app.sess = {'pc_id': 'aa11', 'via': 'tcp', 'trusted': 0}
+        self.ui.note_op('fs.write', {'path': u'E:\\a.jpg'})
+        self.ui.note_op('fs.write', {'path': u'E:\\a.jpg'})
+        self.ui.note_op('screen.stream', {})
+        self.assertEqual(len(self.ui.activity), 2)
+        self.assertEqual(self.ui.activity[1][4], 2)
+        c = FakeCanvas(360, 640)
+        self.ui.draw(c, 360, 640)
+        self.assertTrue(u'Mirroring the screen' in c.texts, c.texts)
+        self.assertTrue(u'Received a file (2)' in c.texts, c.texts)
+        hits = [h for h in self.ui.hits if h[4] == 'client:drop']
+        self.assertEqual(len(hits), 1)
+        x1, y1, x2, y2, action = hits[0]
+        self.ui.pointer('down', x1 + 5, y1 + 5)
+        self.ui.pointer('up', x1 + 5, y1 + 5)
+        self.assertEqual(self.app.calls[-1], ('disconnect_client',))
+
+    def test_touch_mode_hides_focus_ring(self):
+        c = CountingCanvas(360, 640)
+        self.ui.touch_mode = 1
+        self.ui.draw(c, 360, 640)
+        self.assertEqual(c.focus_boxes, 0)
+        # the first key only shows the ring; it does not move or press
+        n = len(self.app.calls)
+        self.assertEqual(self.ui.key('select'), 1)
+        self.assertEqual(len(self.app.calls), n)
+        self.ui.draw(c, 360, 640)
+        self.assertEqual(c.focus_boxes, 1)
+        # a tap hides it again
+        self.ui.pointer('down', 5, 5)
+        self.ui.pointer('up', 5, 5)
+        self.ui.draw(c, 360, 640)
+        self.assertEqual(c.focus_boxes, 0)
 
     def test_pairing_sheet(self):
         self.app.pair_code = u'482 913'
