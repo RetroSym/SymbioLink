@@ -69,7 +69,7 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--usb", nargs="?", const="auto", metavar="DEV",
                     help="use the USB cable (auto-detects /dev/ttyACM*, or give DEV)")
-    ap.add_argument("--scale", type=float, default=2.0, help="initial window scale (default 2)")
+    ap.add_argument("--scale", type=float, default=2.0, help="window scale (default 2); the window shrinks to fit the screen")
     ap.add_argument("--quality", type=int, default=50, help="JPEG quality 1-100 (default 50)")
     ap.add_argument("--record", metavar="FILE",
                     help="record to a video file, e.g. out.mp4 (variable frame rate, real frame "

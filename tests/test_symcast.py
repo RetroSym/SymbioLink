@@ -21,7 +21,7 @@ sys.path.insert(0, HERE)
 
 from PyQt5 import QtCore, QtWidgets  # noqa: E402
 from fake_phone import FakePhone  # noqa: E402
-from symbiolink.mirror import MirrorWindow  # noqa: E402
+from symbiolink.mirror import MirrorWindow, view_to_frame  # noqa: E402
 
 APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
@@ -130,6 +130,65 @@ class TouchTest(unittest.TestCase):
         mouse(QtCore.QEvent.MouseButtonRelease, 30, 40, Qt.LeftButton, Qt.NoButton)
         self.assertTrue(pump_until(lambda: len(phone.touches) >= 3), phone.touches)
         self.assertEqual(phone.touches, [("down", 10, 20), ("move", 30, 40), ("up", 30, 40)])
+
+    def test_wheel_right_click_and_paste(self):
+        tmp = tempfile.mkdtemp()
+        port = free_port()
+        phone = FakePhone(tmp, port, touch=True, screen=(360, 640)).start()
+        self.addCleanup(phone.stop)
+        win = MirrorWindow("127.0.0.1", port, scale=1)
+        win.show()
+        self.addCleanup(win.close)
+        self.assertTrue(pump_until(lambda: win.frame_size is not None), "no frames")
+        self.assertTrue(pump_until(lambda: win.view.swipe is not None), "touch not enabled")
+        pump_until(lambda: False, 0.3)       # let the window settle at its fitted size
+        from PyQt5 import QtGui
+        from PyQt5.QtCore import QPoint, QPointF, Qt
+
+        def at(x, y):
+            return view_to_frame(win.view.width(), win.view.height(),
+                                 win.frame_size[0], win.frame_size[1], x, y)
+
+        # wheel up one notch: the finger moves down a quarter screen
+        cx, cy = win.view.width() // 2, win.view.height() // 2
+        x, y = at(cx, cy)
+        ev = QtGui.QWheelEvent(QPointF(cx, cy), QPointF(cx, cy), QPoint(0, 0),
+                               QPoint(0, 120), Qt.NoButton, Qt.NoModifier,
+                               Qt.NoScrollPhase, False)
+        QtWidgets.QApplication.sendEvent(win.view, ev)
+        self.assertTrue(pump_until(lambda: phone.touches and phone.touches[-1][0] == "up"),
+                        phone.touches)
+        self.assertEqual(phone.touches[0], ("down", x, y))
+        self.assertEqual(phone.touches[-1], ("up", x, y + win.frame_size[1] // 4))
+
+        # right click = a long press where it was clicked
+        del phone.touches[:]
+        x, y = at(cx, cy - 20)
+        ev = QtGui.QMouseEvent(QtCore.QEvent.MouseButtonPress, QPoint(cx, cy - 20),
+                               Qt.RightButton, Qt.RightButton, Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(win.view, ev)
+        self.assertTrue(pump_until(lambda: phone.touches and phone.touches[-1][0] == "up"),
+                        phone.touches)
+        self.assertEqual(phone.touches[0], ("down", x, y))
+        self.assertEqual(phone.touches[-1], ("up", x, y))
+        self.assertTrue(all(t[1:] == (x, y) for t in phone.touches))
+
+        QtWidgets.QApplication.clipboard().setText("hello 808")
+        self.assertEqual(win.paste_text(), "hello 808")
+        self.assertTrue(pump_until(lambda: "hello 808" in phone.texts), phone.texts)
+
+    def test_window_fits_the_screen(self):
+        tmp = tempfile.mkdtemp()
+        port = free_port()
+        phone = FakePhone(tmp, port, touch=True, screen=(360, 640)).start()
+        self.addCleanup(phone.stop)
+        win = MirrorWindow("127.0.0.1", port, scale=4)     # 2560 px tall at 4x
+        win.show()
+        self.addCleanup(win.close)
+        self.assertTrue(pump_until(lambda: win.frame_size is not None), "no frames")
+        pump_until(lambda: False, 0.3)
+        avail = QtWidgets.QApplication.primaryScreen().availableGeometry()
+        self.assertLessEqual(win.height(), avail.height())
 
     def test_keypad_phone_has_no_mouse_touch(self):
         tmp = tempfile.mkdtemp()

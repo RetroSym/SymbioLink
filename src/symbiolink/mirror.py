@@ -57,7 +57,10 @@ Backspace / Del &nbsp; clear<br>
 PgUp / PgDn &nbsp; volume up / down<br>
 F6 &nbsp; camera key<br>
 Mouse &nbsp; touch: click, drag, hold (touch screens)<br>
+Wheel &nbsp; scroll by swiping (touch screens)<br>
+Right click &nbsp; long press (touch screens)<br>
 Ctrl+T &nbsp; type text<br>
+Ctrl+V &nbsp; paste the PC clipboard as typed text<br>
 Ctrl+S &nbsp; screenshot<br>
 Ctrl+R &nbsp; reconnect<br>
 Ctrl+K &nbsp; full frame (keyframe)<br>
@@ -337,6 +340,11 @@ class MirrorClient(QtCore.QObject):
     def send_touch(self, action, x, y):
         self._submit("input.touch", {"action": action, "x": int(x), "y": int(y)})
 
+    def send_swipe(self, x1, y1, x2, y2, ms):
+        """Down, move, up on the phone; the same point twice = a long press."""
+        self._submit("input.swipe", {"x1": int(x1), "y1": int(y1), "x2": int(x2),
+                                     "y2": int(y2), "duration_ms": int(ms)})
+
     def request_keyframe(self):
         """Ask the phone for a full frame (rgb565z); harmless otherwise."""
         self._submit("screen.stream.key", {})
@@ -543,19 +551,29 @@ def view_to_frame(view_w, view_h, frame_w, frame_h, x, y):
 class ScreenView(QtWidgets.QWidget):
     """The phone picture. With touch on (a touch-screen phone), the mouse is
     the finger: press = down, drag = move (at most every MOVE_MS), release =
-    up; touch(action, x, y) is called with phone screen pixels."""
+    up; touch(action, x, y) is called with phone screen pixels. The wheel
+    swipes a quarter screen per notch and a right click is a long press,
+    both through swipe(x1, y1, x2, y2, ms)."""
 
     MOVE_MS = 30
+    WHEEL_SWIPE_MS = 250
+    WHEEL_GAP_MS = 300       # one swipe at a time: the phone plays each one out
+    LONG_PRESS_MS = 1000
 
     def __init__(self, scale):
         super().__init__()
         self.scale = scale
         self.image = None
         self.touch = None            # callable(action, x, y) or None
+        self.swipe = None            # callable(x1, y1, x2, y2, ms) or None
         self._down = False
         self._last_move = 0.0
         self._last_pt = None
-        self.setMinimumSize(int(240 * scale), int(320 * scale))
+        self._wheel = 0
+        self._last_swipe = 0.0
+        # Small minimum, so MirrorWindow can shrink the window to fit the
+        # screen (an 808 at scale 2 would be 1280 px tall).
+        self.setMinimumSize(120, 160)
         self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
 
     def set_image(self, img):
@@ -573,7 +591,39 @@ class ScreenView(QtWidgets.QWidget):
             return self._last_pt         # dragged off the picture: stay at the edge
         return pt
 
+    def sizeHint(self):
+        return QtCore.QSize(int(240 * self.scale), int(320 * self.scale))
+
+    def wheel_swipe(self, x, y, notches):
+        """(x1, y1, x2, y2) for scrolling the page at (x, y): wheel up
+        (notches > 0) shows what is above, so the finger moves down."""
+        fh = self.image.height()
+        d = int(fh / 4) * notches
+        y2 = min(fh - 1, max(0, y + d))
+        return x, y, x, y2
+
+    def wheelEvent(self, ev):
+        if self.swipe is None:
+            return super().wheelEvent(ev)
+        pt = self._frame_point(ev)
+        self._wheel += ev.angleDelta().y()
+        notches = int(self._wheel / 120)
+        if pt is None or not notches:
+            return
+        now = time.time()
+        if (now - self._last_swipe) * 1000 < self.WHEEL_GAP_MS:
+            return                       # keep the turn for the next swipe
+        self._wheel -= notches * 120
+        self._last_swipe = now
+        notches = max(-2, min(2, notches))
+        self.swipe(*(self.wheel_swipe(pt[0], pt[1], notches) + (self.WHEEL_SWIPE_MS,)))
+
     def mousePressEvent(self, ev):
+        if self.swipe is not None and ev.button() == Qt.RightButton and not self._down:
+            pt = self._frame_point(ev)
+            if pt is not None:
+                self.swipe(pt[0], pt[1], pt[0], pt[1], self.LONG_PRESS_MS)
+            return
         if self.touch is None or ev.button() != Qt.LeftButton:
             return super().mousePressEvent(ev)
         pt = self._frame_point(ev)
@@ -778,6 +828,7 @@ class MirrorWindow(QtWidgets.QMainWindow):
         self._fps_t = time.time()
         self.fps = 0.0
         self.frame_size = None
+        self.scale = scale
 
         self.view = ScreenView(scale)
         self.keypad = Keypad(lambda: self.client if self.input_ok else None)
@@ -787,6 +838,11 @@ class MirrorWindow(QtWidgets.QMainWindow):
         self.reconnect_btn.setFocusPolicy(Qt.NoFocus)
         self.reconnect_btn.clicked.connect(self.reconnect)
         side.addWidget(self.reconnect_btn)
+        self.paste_btn = QtWidgets.QPushButton("Paste PC clipboard")
+        self.paste_btn.setFocusPolicy(Qt.NoFocus)
+        self.paste_btn.setToolTip("types the clipboard text on the phone (Ctrl+V)")
+        self.paste_btn.clicked.connect(self.paste_text)
+        side.addWidget(self.paste_btn)
         hint = QtWidgets.QLabel("H or ? for keys")
         hint.setStyleSheet("color:#777")
         side.addWidget(hint)
@@ -813,7 +869,8 @@ class MirrorWindow(QtWidgets.QMainWindow):
         self.help.move(10, 10)
         self.help.hide()
 
-        for seq, fn in (("Ctrl+T", self.type_text), ("Ctrl+S", self.screenshot),
+        for seq, fn in (("Ctrl+T", self.type_text), ("Ctrl+V", self.paste_text),
+                        ("Ctrl+S", self.screenshot),
                         ("Ctrl+R", self.reconnect), ("Ctrl+K", self.keyframe)):
             QtWidgets.QShortcut(QtGui.QKeySequence(seq), self, fn)
         self.held = set()
@@ -843,6 +900,7 @@ class MirrorWindow(QtWidgets.QMainWindow):
         self.keypad.set_layout(Keypad.LAYOUT_TOUCH if touch else Keypad.LAYOUT)
         self.keypad.setEnabled(self.input_ok)
         self.view.touch = self._touch if touch else None
+        self.view.swipe = self._swipe if touch else None
         self.input_lbl.setText(("input: %s%s" % (state, " + touch" if touch else ""))
                                if self.input_ok
                                else "input %s: %s" % (state, inp.get("detail", "")))
@@ -850,6 +908,10 @@ class MirrorWindow(QtWidgets.QMainWindow):
     def _touch(self, action, x, y):
         if self.client and self.input_ok:
             self.client.send_touch(action, x, y)
+
+    def _swipe(self, x1, y1, x2, y2, ms):
+        if self.client and self.input_ok:
+            self.client.send_swipe(x1, y1, x2, y2, ms)
 
     def _on_reply(self, op, result):
         if isinstance(result, str):
@@ -874,9 +936,32 @@ class MirrorWindow(QtWidgets.QMainWindow):
             return
         self.last_jpeg = frame[1] if frame[0] == "jpeg" else None
         self.last_image = img
-        self.frame_size = (img.width(), img.height())
+        size = (img.width(), img.height())
+        if size != self.frame_size:
+            self.frame_size = size
+            self.fit_to_screen()
         self._fps_frames += 1
         self.view.set_image(img)
+
+    def fit_to_screen(self):
+        """Size the window to the phone picture at --scale, or smaller so
+        it fits the screen. Runs on the first frame and when the phone
+        turns; a maximised window is left alone."""
+        if not self.frame_size or self.isMaximized() or self.isFullScreen():
+            return
+        fw, fh = self.frame_size
+        screen = QtWidgets.QApplication.screenAt(self.geometry().center())
+        screen = screen or QtWidgets.QApplication.primaryScreen()
+        if screen is None:
+            return
+        avail = screen.availableGeometry()
+        extra_w = max(0, self.width() - self.view.width())
+        extra_h = max(0, self.height() - self.view.height())
+        frame_h = max(0, self.frameGeometry().height() - self.height())
+        k = min(self.scale, (avail.width() - extra_w) / fw,
+                (avail.height() - extra_h - frame_h) / fh)
+        k = max(k, 0.25)
+        self.resize(int(fw * k) + extra_w, max(int(fh * k) + extra_h, self.minimumHeight()))
 
     def _tick(self):
         now = time.time()
@@ -926,6 +1011,21 @@ class MirrorWindow(QtWidgets.QMainWindow):
         text, ok = QtWidgets.QInputDialog.getText(self, "Send text", "Text (max 256):")
         if ok and text:
             self.client.send_text(text)
+
+    def paste_text(self):
+        """Ctrl+V: type the PC clipboard on the phone (input.text, at most
+        256 characters a time)."""
+        if not self.client or not self.input_ok:
+            return None
+        text = QtWidgets.QApplication.clipboard().text()
+        if not text:
+            self.statusBar().showMessage("the clipboard has no text", 4000)
+            return None
+        sent = text[:256]
+        self.client.send_text(sent)
+        note = "" if len(sent) == len(text) else " (first 256 of %d)" % len(text)
+        self.statusBar().showMessage("typed %d characters%s" % (len(sent), note), 4000)
+        return sent
 
     def screenshot(self):
         if not self.last_jpeg and self.last_image is None:
