@@ -402,6 +402,35 @@ class SymdbCli(unittest.TestCase):
         with open(sis_path(), "rb") as fh:
             self.assertEqual(blob, fh.read())
 
+    def test_install_app_picks_the_pys60_2_build(self):
+        from symbiolink.cli import DATA_DIR
+        self.phone.runtime = {"python": "2.5", "pys60": "2.0.0"}
+        code, text = self.run_cli("-s", self.address, "install-app")
+        if os.path.isfile(os.path.join(DATA_DIR, "SymbioLink-pys60-2.0.sis")):
+            self.assertEqual(code, 0, text)
+            self.assertIn("SymbioLink-pys60-2.0.sis on the phone to install", text)
+        else:
+            self.assertEqual(code, 1, text)
+            self.assertIn("PYS60=2.0 sh scripts/build_sis.sh", text)
+
+    def test_install_app_keeps_1_4_5_for_an_old_phone_app(self):
+        code, text = self.run_cli("-s", self.address, "install-app")
+        self.assertEqual(code, 0, text)
+        self.assertIn("too old to say", text)
+        self.assertIn("--runtime 2.0", text)
+        self.phone.runtime = {"python": "2.2", "pys60": "1.4.5 final"}
+        code, text = self.run_cli("-s", self.address, "install-app")
+        self.assertEqual(code, 0, text)
+        self.assertIn("runs Python for S60 1.4.5 final", text)
+        self.assertNotIn("--runtime 2.0", text)
+
+    def test_phone_runtime(self):
+        from symbiolink.cli import phone_runtime
+        self.assertEqual(phone_runtime({"runtime": {"python": "2.5"}})[0], "2.0")
+        self.assertEqual(phone_runtime({"runtime": {"pys60": "2.0.0"}})[0], "2.0")
+        self.assertEqual(phone_runtime({"runtime": {"pys60": "1.4.5 final"}})[0], "1.4.5")
+        self.assertEqual(phone_runtime({"screen": {"touch": True}})[0], "1.4.5")
+
     # ------------------------------------------------ 0.5.0 adb-style ops
     def _fake_sis(self, uid_hex):
         path = os.path.join(self.out.name, "pkg_%s.sis" % uid_hex)

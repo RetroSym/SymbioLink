@@ -63,7 +63,7 @@ against the fake phone; hardware test pending (docs/CHECKLIST.md).
 | `adb reboot` | `symdb reboot` | reports "not available": the public SDKs have no restart API (see PROTOCOL.md) |
 | `adb wait-for-device` | `symdb wait-for-device [--timeout 120]` | retries USB, the last device, remembered Wi-Fi addresses and discovery |
 | *(none)* | `symdb bootstart on\|off` | SymbioLink start at boot (also on the phone menu) |
-| *(push the installer only)* | `symdb install-app` | pushes the bundled SymbioLink.sis for a manual install |
+| *(push the installer only)* | `symdb install-app` | pushes the bundled installer that fits the phone (`SymbioLink.sis` for Python for S60 1.4.5, `SymbioLink-pys60-2.0.sis` for 2.0; override with `--runtime`) for a manual install |
 | `adb version` | `symdb --version` | |
 | - | `symdb caps` | what this phone can and cannot do |
 | - | `symdb sis-path`, `symdb setup-udev` | setup helpers |

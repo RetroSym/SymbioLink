@@ -79,11 +79,12 @@ FAKE_SIS_ERRORS = {"corrupt": (-30472, "KSWInstErrFileCorrupted: the SIS file is
 class FakePhone:
     def __init__(self, root, port=DEFAULT_PORT, announce=False, announce_port=ANNOUNCE_PORT,
                  model="Simulated phone", server="symbiolink simulator",
-                 formats=("rgb565z", "jpeg"), screen=(240, 320), touch=False):
+                 formats=("rgb565z", "jpeg"), screen=(240, 320), touch=False, runtime=None):
         self.root = os.path.abspath(root)
         self.screen = tuple(screen)    # (w, h) in the current orientation
         self.touch = touch             # a touch-screen phone (0.7.0)
         self.touches = []              # (action, x, y) pointer events, in order
+        self.runtime = runtime         # {"python": "2.5", "pys60": "2.0.0"}; None = pre-0.7.5
         os.makedirs(self.root, exist_ok=True)
         self.port = port
         self.announce = announce
@@ -249,14 +250,17 @@ class FakePhone:
         return caps
 
     def op_info(self, seq, args):
-        self.send_json(proto.TYPE_RES, seq, {
+        info = {
             "model": self.model, "platform": "Symbian OS 9.3 (fake)",
             "screen": {"width": self.screen[0], "height": self.screen[1],
                        "rotation": 0, "touch": self.touch},
             "memory": {"ram_free": 64 * 1024 * 1024, "ram_total": 96 * 1024 * 1024},
             "uptime_s": int(self.uptime_at_start + time.time() - self.started),
             "started_at_boot": self.uptime_at_start < 120,
-        })
+        }
+        if self.runtime is not None:
+            info["runtime"] = dict(self.runtime)
+        self.send_json(proto.TYPE_RES, seq, info)
 
     def op_battery(self, seq, args):
         self.send_json(proto.TYPE_RES, seq, {"percent": 77, "charging": False})

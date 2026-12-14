@@ -739,22 +739,58 @@ def cmd_sis_path(args):
     return 0
 
 
+SIS_BY_RUNTIME = {"1.4.5": "SymbioLink.sis", "2.0": "SymbioLink-pys60-2.0.sis"}
+
+
+def phone_runtime(info):
+    """Which SymbioLink build fits the phone: ("1.4.5" or "2.0", why).
+
+    From 0.7.5 the phone reports the Python it runs in info["runtime"]. An
+    older phone app does not, so keep the build it can already run (1.4.5).
+    """
+    rt = info.get("runtime") or {}
+    python = str(rt.get("python") or "")
+    pys60 = str(rt.get("pys60") or "")
+    if pys60.startswith("2.") or python.startswith("2.5"):
+        return "2.0", "the phone runs Python for S60 %s" % (pys60 or "2.0")
+    if pys60 or python:
+        return "1.4.5", "the phone runs Python for S60 %s" % (pys60 or "1.4.5")
+    return "1.4.5", "the phone's SymbioLink is too old to say which Python it runs"
+
+
 def cmd_install_app(args):
-    local = sis_path()
-    if not os.path.isfile(local):
-        print("symdb: bundled SymbioLink.sis missing (%s)" % local, file=sys.stderr)
-        return 1
-    remote = args.to
-    if remote.endswith("/") or remote.endswith("\\"):
-        remote = remote + "SymbioLink.sis"
     dev = open_device(args)
     try:
+        runtime, why = args.runtime, "picked with --runtime"
+        if runtime == "auto":
+            try:
+                runtime, why = phone_runtime(dev.info())
+            except Exception as e:
+                runtime, why = "1.4.5", "could not ask the phone (%s)" % e
+        name = SIS_BY_RUNTIME[runtime]
+        local = os.path.join(DATA_DIR, name)
+        if not os.path.isfile(local):
+            print("symdb: bundled %s missing (%s)" % (name, local), file=sys.stderr)
+            if runtime == "2.0":
+                print("build it with: PYS60=2.0 sh scripts/build_sis.sh, "
+                      "or push the 1.4.5 build with --runtime 1.4.5", file=sys.stderr)
+            return 1
+        remote = args.to or "C:\\Data\\" + name
+        if remote.endswith("/") or remote.endswith("\\"):
+            remote = remote + name
         sent = dev.write_file(remote, local_path=local)
     finally:
         dev.close()
-    print("pushed SymbioLink.sis -> %s (%d bytes)" % (remote, sent))
-    print("needs Python for S60 1.4.5 on the phone; install it first if missing:\n  %s"
-          % PYS60_URL)
+    print("pushed %s -> %s (%d bytes)" % (name, remote, sent))
+    print("picked the Python for S60 %s build: %s" % (runtime, why))
+    if runtime == "2.0":
+        print("needs Python for S60 2.0.0 on the phone")
+    else:
+        print("needs Python for S60 1.4.5 on the phone; install it first if missing:\n  %s"
+              % PYS60_URL)
+        if args.runtime == "auto" and "too old" in why:
+            print("if this phone uses Python for S60 2.0 (the Nokia 808 build), "
+                  "run: symdb install-app --runtime 2.0")
     if remote.upper().startswith("C:\\DATA\\"):
         print("open Files > Phone memory > %s on the phone to install"
               % remote[len("C:\\Data\\"):])
@@ -923,9 +959,12 @@ def build_parser():
                    help="for keys: press (default), or hold with down/up")
     p.set_defaults(func=cmd_input)
 
-    p = sub.add_parser("install-app", help="push the bundled SymbioLink.sis to the phone")
-    p.add_argument("--to", default="C:\\Data\\SymbioLink.sis", metavar="PATH",
-                   help="destination on the phone (default C:\\Data\\SymbioLink.sis)")
+    p = sub.add_parser("install-app",
+                       help="push the bundled SymbioLink installer that fits the phone")
+    p.add_argument("--to", default=None, metavar="PATH",
+                   help="destination on the phone (default C:\\Data\\<installer name>)")
+    p.add_argument("--runtime", choices=["auto", "1.4.5", "2.0"], default="auto",
+                   help="which Python for S60 build to push (default: ask the phone)")
     p.set_defaults(func=cmd_install_app)
 
     p = sub.add_parser("sis-path", help="print the path of the bundled SymbioLink.sis")

@@ -16,6 +16,7 @@ phone/native/symbiolink_usb/group/*.uid.*
 !src/symbiolink/data/SymbioLink.sis
 !src/symbiolink/data/SymbioLink-app.sis
 !src/symbiolink/data/SymbioLink-updater.sis
+!src/symbiolink/data/SymbioLink-pys60-2.0.sis
 !phone/vendor/PythonForS60_1_4_5_3rdEd.sis
 
 # signing keys: never commit these

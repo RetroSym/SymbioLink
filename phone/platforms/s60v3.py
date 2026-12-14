@@ -103,9 +103,25 @@ class S60v3Platform(object):
         }
         if self.device is not None:
             out['profile'] = self.device.name
+        out['runtime'] = self.runtime()
         try:
             import sysinfo
             out['battery_percent'] = int(sysinfo.battery())
+        except Exception:
+            pass
+        return out
+
+    def runtime(self):
+        # Which Python for S60 runs this app, so symdb install-app can push
+        # the matching package (the 808 build needs PyS60 2.0).
+        out = {}
+        try:
+            out['python'] = '%d.%d' % (sys.version_info[0], sys.version_info[1])
+        except Exception:
+            pass
+        try:
+            import e32
+            out['pys60'] = str(e32.pys60_version)
         except Exception:
             pass
         return out
