@@ -153,7 +153,7 @@ client) and the install aborted. The app also did not exit by itself within
 |---|---|---|
 | Nokia N79 (S60 3rd FP2) | all | - |
 | Nokia N82 (S60 3rd FP1) | all | - |
-| Nokia 808 (Belle) | - | 0.7.0-0.7.2: touch input, symcast mouse as finger, 808 key profile, rotation-aware capture, tabbed phone UI, `SymbioLink-pys60-2.0.sis` |
+| Nokia 808 (Belle) | touch control, screen mirror, typing, phone app (tested by the author) | per-item checks under Blocked not yet recorded |
 
 ## Blocked
 
