@@ -58,7 +58,9 @@ jobs:
         run: |
           # Only the phone installer people need. SymbioLink-app.sis and
           # SymbioLink-updater.sis are internal to symdb (inside the wheel).
-          cp src/symbiolink/data/SymbioLink.sis dist/
+          cp src/symbiolink/data/SymbioLink.sis dist/SymbioLink-S60v3.sis
+          cp src/symbiolink/data/SymbioLink.sis dist/SymbioLink.sis  # same file, old download links
+          cp src/symbiolink/data/SymbioLink-pys60-2.0.sis dist/SymbioLink-Anna-Belle.sis
           (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
 
       - name: Create GitHub Release
@@ -67,6 +69,15 @@ jobs:
           tag_name: ${{ inputs.tag || github.ref_name }}
           name: ${{ inputs.tag || github.ref_name }}
           generate_release_notes: true
+          body: |
+            ## Which file to install
+
+            | Your phone | Install | Python for S60 needed |
+            |---|---|---|
+            | S60v3 (N79, N82 tested) | `SymbioLink-S60v3.sis` | 1.4.5 |
+            | Anna / Belle (808 tested) | `SymbioLink-Anna-Belle.sis` | 2.0.0 |
+
+            Open4All (or a developer certificate) is required.
           # wheel + sdist, plus the phone installer on its own for people
           # who copy it to a memory card without installing the PC package
           files: |

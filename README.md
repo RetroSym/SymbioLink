@@ -35,7 +35,7 @@ Symbian^3 / Belle support added in 0.7.x. See [Supported devices](#supported-dev
 
 <p align="center">
   <a href="https://retrosym.github.io/SymbioLink/demo.html">
-    <img src="https://github.com/RetroSym/SymbioLink/raw/main/docs/media/demo-play.jpg" width="720" alt="Watch the 50-second demo video">
+    <img src="https://github.com/RetroSym/SymbioLink/raw/main/docs/media/demo-play.jpg" width="720" alt="Watch the 20-second demo video">
   </a>
 </p>
 
@@ -67,7 +67,11 @@ Five steps, in this order.
    [PythonForS60_1_4_5_3rdEd.sis](https://github.com/RetroSym/SymbioLink/raw/main/phone/vendor/PythonForS60_1_4_5_3rdEd.sis).
    Copy it to the phone (memory card, or Bluetooth) and open it in **Files**.
 3. **Install the SymbioLink app on the phone:**
-   [**SymbioLink.sis** (latest release)](https://github.com/RetroSym/SymbioLink/releases/latest/download/SymbioLink.sis).
+   from the latest release: S60v3 phones take
+   [**SymbioLink-S60v3.sis**](https://github.com/RetroSym/SymbioLink/releases/latest/download/SymbioLink-S60v3.sis),
+   Anna and Belle phones take
+   [**SymbioLink-Anna-Belle.sis**](https://github.com/RetroSym/SymbioLink/releases/latest/download/SymbioLink-Anna-Belle.sis)
+   (with Python for S60 2.0.0 in place of 1.4.5).
    Copy and open it the same way, and pick the **same drive** as Python for S60.
 4. **Install the PC tools on the laptop** (Python 3.9+, Linux):
    ```sh
