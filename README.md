@@ -2,7 +2,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/symbiolink)](https://pypi.org/project/symbiolink/)
 [![Python](https://img.shields.io/pypi/pyversions/symbiolink)](https://pypi.org/project/symbiolink/)
-[![Tests](https://github.com/manojanasuri16/SymbioLink/actions/workflows/tests.yml/badge.svg)](https://github.com/manojanasuri16/SymbioLink/actions/workflows/tests.yml)
+[![Tests](https://github.com/RetroSym/SymbioLink/actions/workflows/tests.yml/badge.svg)](https://github.com/RetroSym/SymbioLink/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **adb and scrcpy, for Symbian.** Android has `adb` (Android Debug Bridge) and
@@ -35,7 +35,7 @@ Symbian^3 / Belle support added in 0.7.x. See [Supported devices](#supported-dev
 
 <p align="center">
   <a href="https://manojanasuri16.github.io/SymbioLink/demo.html">
-    <img src="https://github.com/manojanasuri16/SymbioLink/raw/main/docs/media/demo-play.jpg" width="720" alt="Watch the 50-second demo video">
+    <img src="https://github.com/RetroSym/SymbioLink/raw/main/docs/media/demo-play.jpg" width="720" alt="Watch the 50-second demo video">
   </a>
 </p>
 
@@ -64,10 +64,10 @@ Five steps, in this order.
 
 1. **Unlock the phone for development** (Open4All on), see the box above.
 2. **Install Python for S60 1.4.5 on the phone:**
-   [PythonForS60_1_4_5_3rdEd.sis](https://github.com/manojanasuri16/SymbioLink/raw/main/phone/vendor/PythonForS60_1_4_5_3rdEd.sis).
+   [PythonForS60_1_4_5_3rdEd.sis](https://github.com/RetroSym/SymbioLink/raw/main/phone/vendor/PythonForS60_1_4_5_3rdEd.sis).
    Copy it to the phone (memory card, or Bluetooth) and open it in **Files**.
 3. **Install the SymbioLink app on the phone:**
-   [**SymbioLink.sis** (latest release)](https://github.com/manojanasuri16/SymbioLink/releases/latest/download/SymbioLink.sis).
+   [**SymbioLink.sis** (latest release)](https://github.com/RetroSym/SymbioLink/releases/latest/download/SymbioLink.sis).
    Copy and open it the same way, and pick the **same drive** as Python for S60.
 4. **Install the PC tools on the laptop** (Python 3.9+, Linux):
    ```sh
@@ -103,7 +103,7 @@ also ships inside the package (`symdb sis-path` prints where).
 | pipx (recommended for the commands) | `pipx install symbiolink` | you want `symdb` / `symcast` on your PATH in their own environment |
 | uv tool | `uv tool install symbiolink` | same, with uv |
 | uv project | `uv add symbiolink` | you use SymbioLink from your own Python code (see *Python API*) |
-| Latest from GitHub | `pipx install git+https://github.com/manojanasuri16/SymbioLink.git` | you want `master` before the next release |
+| Latest from GitHub | `pipx install git+https://github.com/RetroSym/SymbioLink.git` | you want `master` before the next release |
 
 `symdb` and `symcast` land in `~/.local/bin` (pipx, uv tool or `pip install --user`); add that folder to `PATH` if the shell says *command not found*. From a clone: `uv tool install --editable .`.
 
@@ -114,7 +114,7 @@ Upgrade with `pipx upgrade symbiolink` (or `pip install -U symbiolink`,
 <summary>Run from a clone (development)</summary>
 
 ```sh
-git clone https://github.com/manojanasuri16/SymbioLink.git
+git clone https://github.com/RetroSym/SymbioLink.git
 cd SymbioLink
 uv sync
 uv run symdb --version
@@ -124,7 +124,7 @@ uv run symcast --fake        # a simulated phone, no hardware needed
 
 ## symdb commands
 
-`symdb` mirrors the adb commands you know: `symdb devices`, `push`, `pull`, `install`, `shell`, `logcat`, `input`, `sms`, `contacts`, `camera`, `clip`, `backup`, `forward`, `reverse`, `pair`. The full adb-to-symdb table is in [docs/COMMANDS.md](https://github.com/manojanasuri16/SymbioLink/blob/main/docs/COMMANDS.md).
+`symdb` mirrors the adb commands you know: `symdb devices`, `push`, `pull`, `install`, `shell`, `logcat`, `input`, `sms`, `contacts`, `camera`, `clip`, `backup`, `forward`, `reverse`, `pair`. The full adb-to-symdb table is in [docs/COMMANDS.md](https://github.com/RetroSym/SymbioLink/blob/main/docs/COMMANDS.md).
 
 ## scrcpy and symcast
 
@@ -167,7 +167,7 @@ phone.close()
 ```
 
 The wire protocol (SL/1) is documented in
-[protocol/slproto.md](https://github.com/manojanasuri16/SymbioLink/blob/main/protocol/slproto.md) and [docs/PROTOCOL.md](https://github.com/manojanasuri16/SymbioLink/blob/main/docs/PROTOCOL.md).
+[protocol/slproto.md](https://github.com/RetroSym/SymbioLink/blob/main/protocol/slproto.md) and [docs/PROTOCOL.md](https://github.com/RetroSym/SymbioLink/blob/main/docs/PROTOCOL.md).
 
 > **Status: 0.7.6.** Wi-Fi and USB verified on real phones (connect, device
 > info, file transfer, live mirror, every key, install, self-update). Most
@@ -176,7 +176,7 @@ The wire protocol (SL/1) is documented in
 > colour, rounded cards and soft circles) and symcast wheel and paste, have
 > not been run on hardware yet. Remaining
 > limits (about 10 fps, no reboot API, one client at a time) are listed below
-> and in [docs/CHECKLIST.md](https://github.com/manojanasuri16/SymbioLink/blob/main/docs/CHECKLIST.md).
+> and in [docs/CHECKLIST.md](https://github.com/RetroSym/SymbioLink/blob/main/docs/CHECKLIST.md).
 
 ## What works today
 
@@ -204,14 +204,14 @@ written and covered by the offline tests only.
 | Touch injection (`symdb input tap/swipe/longpress/touch`, mouse in symcast) | **implemented** (0.7.0), not yet tried on hardware | Symbian^3 / Belle touch screens; follows screen rotation |
 | Reboot | **unsupported** | no public API on S60 3rd Edition |
 
-Open issues are tracked in [docs/CHECKLIST.md](https://github.com/manojanasuri16/SymbioLink/blob/main/docs/CHECKLIST.md) ("0.6.x open issues").
+Open issues are tracked in [docs/CHECKLIST.md](https://github.com/RetroSym/SymbioLink/blob/main/docs/CHECKLIST.md) ("0.6.x open issues").
 
 ## More documentation
 
-- [All symdb commands, side by side with adb](https://github.com/manojanasuri16/SymbioLink/blob/main/docs/COMMANDS.md)
-- [Requirements and details](https://github.com/manojanasuri16/SymbioLink/blob/main/docs/DETAILS.md): ports, pairing and security, forwarding and the PC's internet, background server, Bluetooth, several phones, USB on Windows/macOS, Wi-Fi, the USB rule, trying it without a phone
-- [How it fits together, hardware verification, roadmap](https://github.com/manojanasuri16/SymbioLink/blob/main/docs/HOW-IT-WORKS.md)
-- [Protocol](https://github.com/manojanasuri16/SymbioLink/blob/main/docs/PROTOCOL.md), [architecture](https://github.com/manojanasuri16/SymbioLink/blob/main/docs/ARCHITECTURE.md), [development](https://github.com/manojanasuri16/SymbioLink/blob/main/docs/DEVELOPMENT.md)
+- [All symdb commands, side by side with adb](https://github.com/RetroSym/SymbioLink/blob/main/docs/COMMANDS.md)
+- [Requirements and details](https://github.com/RetroSym/SymbioLink/blob/main/docs/DETAILS.md): ports, pairing and security, forwarding and the PC's internet, background server, Bluetooth, several phones, USB on Windows/macOS, Wi-Fi, the USB rule, trying it without a phone
+- [How it fits together, hardware verification, roadmap](https://github.com/RetroSym/SymbioLink/blob/main/docs/HOW-IT-WORKS.md)
+- [Protocol](https://github.com/RetroSym/SymbioLink/blob/main/docs/PROTOCOL.md), [architecture](https://github.com/RetroSym/SymbioLink/blob/main/docs/ARCHITECTURE.md), [development](https://github.com/RetroSym/SymbioLink/blob/main/docs/DEVELOPMENT.md)
 
 ## Limitations (read before filing a bug)
 
@@ -254,16 +254,16 @@ SymbioLink is verified on **S60 3rd Edition** phones (Symbian OS 9.1-9.3, FP1 an
 
 (Phones listed are examples of each family, not a test list.)
 
-**Want to help?** If you have another Symbian device and want to port SymbioLink, you are welcome to build on this: the wire protocol ([protocol/slproto.md](https://github.com/manojanasuri16/SymbioLink/blob/main/protocol/slproto.md)) is separate from the phone side, so a new phone app only has to speak SL/1 and the PC tools keep working. I may also extend it to other devices myself later. Open an issue or a pull request.
+**Want to help?** If you have another Symbian device and want to port SymbioLink, you are welcome to build on this: the wire protocol ([protocol/slproto.md](https://github.com/RetroSym/SymbioLink/blob/main/protocol/slproto.md)) is separate from the phone side, so a new phone app only has to speak SL/1 and the PC tools keep working. I may also extend it to other devices myself later. Open an issue or a pull request.
 
 ## Related projects
 
-- [symbian-s60v3-toolchain](https://github.com/manojanasuri16/symbian-s60v3-toolchain) - the toolchain used to build this.
+- [symbian-s60v3-toolchain](https://github.com/RetroSym/symbian-s60v3-toolchain) - the toolchain used to build this.
 
 ## Development
 
 Building the phone package, tests and releasing: see
-[docs/DEVELOPMENT.md](https://github.com/manojanasuri16/SymbioLink/blob/main/docs/DEVELOPMENT.md).
+[docs/DEVELOPMENT.md](https://github.com/RetroSym/SymbioLink/blob/main/docs/DEVELOPMENT.md).
 
 ## Licence
 
