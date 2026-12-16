@@ -35,7 +35,7 @@
 #
 # The package is self-signed (valid 2008-2037, so it also installs while the
 # phone's clock is wrong). The Python for S60 1.4.5 runtime is a separate
-# install (https://manojanasuri16.github.io/RetroArchive/sdks/pys60-runtime/).
+# install (https://retrosym.github.io/RetroArchive/sdks/pys60-runtime/).
 set -e
 
 # The PC package and the phone server must carry the same version.
