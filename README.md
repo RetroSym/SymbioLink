@@ -34,7 +34,7 @@ Built for S60 3rd Edition (Symbian OS 9.1-9.3, FP1 and FP2), with touch-screen
 Symbian^3 / Belle support added in 0.7.x. See [Supported devices](#supported-devices).
 
 <p align="center">
-  <a href="https://manojanasuri16.github.io/SymbioLink/demo.html">
+  <a href="https://retrosym.github.io/SymbioLink/demo.html">
     <img src="https://github.com/RetroSym/SymbioLink/raw/main/docs/media/demo-play.jpg" width="720" alt="Watch the 50-second demo video">
   </a>
 </p>
