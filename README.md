@@ -294,6 +294,10 @@ SymbioLink is verified on **S60 3rd Edition** phones (Symbian OS 9.1-9.3, FP1 an
 Building the phone package, tests and releasing: see
 [docs/DEVELOPMENT.md](https://github.com/RetroSym/SymbioLink/blob/main/docs/DEVELOPMENT.md).
 
+## Credit
+
+If you build on this, a link back to this repository is appreciated.
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE). The Python for S60 1.4.5 runtime SymbioLink needs
