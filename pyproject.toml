@@ -39,9 +39,9 @@ usb = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/manojanasuri16/SymbioLink"
-Repository = "https://github.com/manojanasuri16/SymbioLink"
-Issues = "https://github.com/manojanasuri16/SymbioLink/issues"
+Homepage = "https://github.com/RetroSym/SymbioLink"
+Repository = "https://github.com/RetroSym/SymbioLink"
+Issues = "https://github.com/RetroSym/SymbioLink/issues"
 
 [project.scripts]
 symdb = "symbiolink.cli:main"
