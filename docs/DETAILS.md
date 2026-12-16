@@ -11,8 +11,9 @@ Part of the [SymbioLink README](../README.md).
   [ARCHITECTURE.md](ARCHITECTURE.md#platforms)). Verified on firmware
   10.045 (RM-348).
 - **Requirements: Python for S60 1.4.5. Install it first:**
-  [PythonForS60_1_4_5_3rdEd.sis](https://github.com/manojanasuri16/SymbioLink/raw/main/phone/vendor/PythonForS60_1_4_5_3rdEd.sis) (not bundled since 0.6.3; the installer
+  [PythonForS60_1_4_5_3rdEd.sis](https://github.com/RetroSym/SymbioLink/raw/main/phone/vendor/PythonForS60_1_4_5_3rdEd.sis) (not bundled since 0.6.3; the installer
   warns if it is missing). The script shell is not needed.
+- **Anna / Belle** phones use [Python_2.0.0.sis](https://github.com/RetroSym/SymbioLink/raw/main/phone/vendor/Python_2.0.0.sis) instead of 1.4.5; see the Quick start in the README.
 - Wi-Fi, for the Wi-Fi transport. The phone picks the access point when the
   server binds its socket. The USB transport does not need Wi-Fi.
 - For USB: the phone's connection mode set to **PC Suite**.

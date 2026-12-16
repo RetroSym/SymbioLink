@@ -77,6 +77,7 @@ jobs:
             | Anna / Belle (808 tested) | `SymbioLink-Anna-Belle.sis` | 2.0.0 |
 
             Open4All (or a developer certificate) is required.
+            Steps and Python downloads: https://github.com/RetroSym/SymbioLink#quick-start
           # wheel + sdist, plus the phone installer on its own for people
           # who copy it to a memory card without installing the PC package
           files: |

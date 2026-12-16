@@ -21,7 +21,7 @@ checkout; override with `PY2=... ENSYMBLE=...`. The package carries
 |---|---|---|
 | `SymbioLink.sis` | the app package alone (same as `SymbioLink-app.sis`; Python for S60 1.4.5 is installed separately since 0.6.3) | first installs (memory card, `symdb install-app`) |
 | `SymbioLink-app.sis` | the app package `0xE7A3D601` alone | self-updates |
-| `SymbioLink-pys60-2.0.sis` | the same app built for the Python for S60 2.0 runtime (`PYS60=2.0 sh scripts/build_sis.sh`, see PYS60-2.0.md) | touch-screen phones (Symbian^3 / Belle), untested on hardware |
+| `SymbioLink-pys60-2.0.sis` | the same app built for the Python for S60 2.0 runtime (`PYS60=2.0 sh scripts/build_sis.sh`, see PYS60-2.0.md) | touch-screen phones (Symbian^3 / Belle), tested on the 808 |
 | `SymbioLink-updater.sis` | the updater package `0xE7A3D5F9` alone (`symbiolink_updater.exe`) | installed by `symdb install` before a self-update |
 
 Bump `UPDATER_VERSION` in `build_sis.sh` only when the updater changes: the

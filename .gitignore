@@ -35,3 +35,4 @@ __pycache__/
 .venv/
 phone/native/_symbiolink/swinst/
 symcast-*.png
+!phone/vendor/Python_2.0.0.sis

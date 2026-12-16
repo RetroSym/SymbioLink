@@ -60,40 +60,68 @@ tried.
 
 ## Quick start
 
-Five steps, in this order.
+First find your phone, then follow the same column all the way down.
 
-1. **Unlock the phone for development** (Open4All on), see the box above.
-2. **Install Python for S60 1.4.5 on the phone:**
-   [PythonForS60_1_4_5_3rdEd.sis](https://github.com/RetroSym/SymbioLink/raw/main/phone/vendor/PythonForS60_1_4_5_3rdEd.sis).
-   Copy it to the phone (memory card, or Bluetooth) and open it in **Files**.
-3. **Install the SymbioLink app on the phone:**
-   from the latest release: S60v3 phones take
-   [**SymbioLink-S60v3.sis**](https://github.com/RetroSym/SymbioLink/releases/latest/download/SymbioLink-S60v3.sis),
-   Anna and Belle phones take
-   [**SymbioLink-Anna-Belle.sis**](https://github.com/RetroSym/SymbioLink/releases/latest/download/SymbioLink-Anna-Belle.sis)
-   (with Python for S60 2.0.0 in place of 1.4.5).
-   Copy and open it the same way, and pick the **same drive** as Python for S60.
-4. **Install the PC tools on the laptop** (Python 3.9+, Linux):
-   ```sh
-   pipx install symbiolink      # or: pip install symbiolink
-   symdb --version
-   ```
-   USB cable only, once per PC: `symdb setup-udev --install` (shows the rule, asks, then installs it).
-5. **Open SymbioLink on the phone** and leave it running (press End to go to the
-   home screen; it keeps running). Then connect:
-   ```sh
-   symcast --usb              # phone in PC Suite mode, over the cable
-   symcast 192.168.1.20       # or over Wi-Fi (the IP is on the app screen)
-   symcast --discover         # or let it find the phone on the LAN
-   symdb pair                 # Wi-Fi only, once: type the 6-digit code the phone shows
-   ```
+| | **S60v3** (N79, N82, ...) | **Anna / Belle** (808, ...) |
+|---|---|---|
+| 1. Unlock | [hack guide](https://github.com/RetroSym/symbian-unlock-guide), Open4All on | custom firmware or RomPatcher+, Open4All on |
+| 2. Python | [**Python 1.4.5**](https://github.com/RetroSym/SymbioLink/raw/main/phone/vendor/PythonForS60_1_4_5_3rdEd.sis) | [**Python 2.0.0**](https://github.com/RetroSym/SymbioLink/raw/main/phone/vendor/Python_2.0.0.sis) |
+| 3. SymbioLink | [**SymbioLink-S60v3.sis**](https://github.com/RetroSym/SymbioLink/releases/latest/download/SymbioLink-S60v3.sis) | [**SymbioLink-Anna-Belle.sis**](https://github.com/RetroSym/SymbioLink/releases/latest/download/SymbioLink-Anna-Belle.sis) |
+| App name on the phone | SymbioLink S60v3 | SymbioLink Belle |
 
-Later updates go over the link: `symdb install-app`, then open the installer it
-names in **Files > Phone memory** on the phone. From 0.7.5 it pushes the build
-that fits the phone's Python for S60 (`SymbioLink-pys60-2.0.sis` on a PyS60 2.0
-phone such as the 808). If an install fails with
--30478 after upgrading from 0.6.2 or older, uninstall SymbioLink once (keep
-Python for S60) and install the new one.
+### 1. Unlock the phone (the "hack")
+
+SymbioLink presses keys and installs apps, which a stock phone does not allow.
+Turn on **Open4All** (RomPatcher+) before you install.
+
+- S60v3: follow [symbian-unlock-guide](https://github.com/RetroSym/symbian-unlock-guide) (written for the N79 and N82).
+- Anna / Belle: the phone needs custom firmware or RomPatcher+ with Open4All. The guide above does not cover these phones.
+
+### 2. Install Python on the phone
+
+- S60v3: [PythonForS60_1_4_5_3rdEd.sis](https://github.com/RetroSym/SymbioLink/raw/main/phone/vendor/PythonForS60_1_4_5_3rdEd.sis)
+- Anna / Belle: [Python_2.0.0.sis](https://github.com/RetroSym/SymbioLink/raw/main/phone/vendor/Python_2.0.0.sis). It uses Nokia's Open C, which these phones normally have built in.
+
+Copy it to the phone (memory card or Bluetooth) and open it in **Files**.
+
+### 3. Install SymbioLink on the phone
+
+- S60v3: [SymbioLink-S60v3.sis](https://github.com/RetroSym/SymbioLink/releases/latest/download/SymbioLink-S60v3.sis)
+- Anna / Belle: [SymbioLink-Anna-Belle.sis](https://github.com/RetroSym/SymbioLink/releases/latest/download/SymbioLink-Anna-Belle.sis)
+
+Open it the same way, on the **same drive** as Python.
+
+### 4. Install the PC tools
+
+Same for every phone (Python 3.9+, Linux):
+
+```sh
+pipx install symbiolink      # or: pip install symbiolink
+symdb --version
+```
+
+USB cable only, once per PC: `symdb setup-udev --install` (shows the rule, asks, then installs it).
+
+### 5. Connect
+
+Open SymbioLink on the phone and leave it running. Then:
+
+```sh
+symcast --usb              # phone in PC Suite mode, over the cable
+symcast 192.168.1.20       # or over Wi-Fi (the IP is on the app screen)
+symcast --discover         # or let it find the phone on the LAN
+symdb pair                 # Wi-Fi only, once: type the 6-digit code the phone shows
+```
+
+## Updating
+
+1. PC: `pipx upgrade symbiolink` (or `pip install -U symbiolink`).
+2. Phone, over the link: `symdb install-app`. It picks the right build for your phone.
+3. On the phone, open the installer it names in **Files > Phone memory**.
+
+Or download the new `.sis` for your phone from step 3 and open it. Keep Python installed.
+If an install fails with -30478 after upgrading from 0.6.2 or older, uninstall
+SymbioLink once (keep Python) and install the new one.
 
 ### Other ways to install the PC package
 
@@ -107,7 +135,7 @@ also ships inside the package (`symdb sis-path` prints where).
 | pipx (recommended for the commands) | `pipx install symbiolink` | you want `symdb` / `symcast` on your PATH in their own environment |
 | uv tool | `uv tool install symbiolink` | same, with uv |
 | uv project | `uv add symbiolink` | you use SymbioLink from your own Python code (see *Python API*) |
-| Latest from GitHub | `pipx install git+https://github.com/RetroSym/SymbioLink.git` | you want `master` before the next release |
+| Latest from GitHub | `pipx install git+https://github.com/RetroSym/SymbioLink.git` | you want `main` before the next release |
 
 `symdb` and `symcast` land in `~/.local/bin` (pipx, uv tool or `pip install --user`); add that folder to `PATH` if the shell says *command not found*. From a clone: `uv tool install --editable .`.
 
