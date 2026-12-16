@@ -59,7 +59,6 @@ jobs:
           # Only the phone installer people need. SymbioLink-app.sis and
           # SymbioLink-updater.sis are internal to symdb (inside the wheel).
           cp src/symbiolink/data/SymbioLink.sis dist/SymbioLink-S60v3.sis
-          cp src/symbiolink/data/SymbioLink.sis dist/SymbioLink.sis  # same file, old download links
           cp src/symbiolink/data/SymbioLink-pys60-2.0.sis dist/SymbioLink-Anna-Belle.sis
           (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
 
