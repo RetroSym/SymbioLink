@@ -28,7 +28,7 @@ symcast --usb                # mirror and control the phone
 > `SwEvent` (key control) and `CommDD` (USB cable), which a stock phone will
 > not grant, so a stock phone refuses the install. Turn on **Open4All**
 > (RomPatcher+) or use a developer certificate first:
-> [symbian-unlock-guide](https://github.com/manojanasuri16/symbian-unlock-guide).
+> [symbian-unlock-guide](https://github.com/RetroSym/symbian-unlock-guide).
 
 Built for S60 3rd Edition (Symbian OS 9.1-9.3, FP1 and FP2), with touch-screen
 Symbian^3 / Belle support added in 0.7.x. See [Supported devices](#supported-devices).
