@@ -210,6 +210,7 @@ class Bridge(object):
         except Exception:
             self.ui.gfx = None
         self.ip = u''                   # Wi-Fi address on the Status tab
+        self.ip_queries = 0
         self.buf = None                 # off-screen image (no flicker)
 
     # ------------------------------------------------------------------- ui
@@ -1337,6 +1338,23 @@ class Bridge(object):
         except:
             pass
 
+    def update_status_ip(self):
+        # PyS60 1.4.5 ap_ip() opens an RSocket and never closes it.
+        # This access point is fixed until restart. Cache the first address
+        # and bound retries even if the device has no Wi-Fi (e.g. USB only).
+        if getattr(e32, 'pys60_version_info', ())[:3] == (1, 4, 5):
+            if self.ip or self.ip_queries >= 6:
+                return
+            if self.ip_queries >= 3 and self.ticks % 150:
+                return
+            self.ip_queries = self.ip_queries + 1
+        elif self.ip and self.ticks % 30:
+            return
+        try:
+            self.ip = handlers_mod.current_ip()
+        except Exception:
+            self.ip = u''
+
     def on_tick(self):
         if self.exiting:
             return
@@ -1382,11 +1400,7 @@ class Bridge(object):
         if self.ticks % ANNOUNCE_EVERY == 0:
             self.announce()
         if self.ticks % 6 == 0:
-            if not self.ip or self.ticks % 30 == 0:
-                try:
-                    self.ip = handlers_mod.current_ip()
-                except Exception:
-                    self.ip = u''
+            self.update_status_ip()
             self.ui.sample()
             self.redraw()
 

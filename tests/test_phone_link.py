@@ -220,6 +220,58 @@ class Base(unittest.TestCase):
         return ok, r, key
 
 
+class StatusAddress(Base):
+    def measure(self, version, ready_after, ticks):
+        calls = []
+        def read_ip():
+            calls.append(self.b.ticks)
+            if self.b.ticks > ready_after:
+                return u'192.0.2.1'
+            if len(calls) % 2:
+                raise IOError(12, 'Not enough space')
+            return u''
+        e32 = linkserver.e32
+        version_old = getattr(e32, 'pys60_version_info', None)
+        get_old = linkserver.handlers_mod.current_ip
+        e32.pys60_version_info = version
+        linkserver.handlers_mod.current_ip = read_ip
+        self.b.ui.sample = lambda: None
+        try:
+            for i in range(ticks):
+                self.b.on_tick()
+        finally:
+            linkserver.handlers_mod.current_ip = get_old
+            if version_old is None:
+                del e32.pys60_version_info
+            else:
+                e32.pys60_version_info = version_old
+        return calls
+
+    def test_idle_5h(self):
+        calls = self.measure((1, 4, 5, 'final', 0), 0, 45000)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(self.b.ip, u'192.0.2.1')
+        c = self.connect()
+        r = self.ask(c, 1, 'hello', hello=2)
+        self.assertEqual(r[0][0], proto.TYPE_RES)
+        self.assertFalse(self.b.sess['authed'])
+
+    def test_delayed_lease(self):
+        calls = self.measure((1, 4, 5), 290, 45000)
+        self.assertEqual(len(calls), 5)
+        self.assertEqual(calls, [6, 12, 18, 150, 300])
+        self.assertEqual(self.b.ip, u'192.0.2.1')
+
+    def test_no_address(self):
+        calls = self.measure((1, 4, 5), 99999, 45000)
+        self.assertEqual(len(calls), 6)
+        self.assertEqual(self.b.ip, u'')
+
+    def test_other_runtimes(self):
+        calls = self.measure((2, 0, 0), 0, 120)
+        self.assertEqual(calls, [6, 30, 60, 90, 120])
+
+
 class AuthGate(Base):
     def test_unpaired_is_refused_old_client_too(self):
         c = self.connect()
